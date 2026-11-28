@@ -1,13 +1,18 @@
 import * as Share from '../models/WatchlistShare.js'
 import { findGroup } from '../models/Group.js'
+import { parsePositiveInt } from '../middleware/validation.js'
 
 const fail = (res, status, message) => res.status(status).json({ error: { message, status } })
 
 
 const toId = (v) => {
-  const n = Number(v)
-  return Number.isInteger(n) && n > 0 ? n : null
-}
+  const value = typeof v === "number" && Number.isInteger(v) ? String(v) : v;
+  try {
+    return parsePositiveInt(value, "id");
+  } catch {
+    return null;
+  }
+};
 
 
 async function visibleGroup(req, res) {

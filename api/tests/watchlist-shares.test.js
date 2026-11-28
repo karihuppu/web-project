@@ -225,3 +225,16 @@ test('owner leaves the group -> share stops showing; deleting the list removes t
   assert.deepEqual((await sharedIn(groupId)).watchlists, [])
   assert.equal((await pool.query('SELECT 1 FROM watchlist_shares WHERE watchlist_id = $1', [list2])).rowCount, 0)
 })
+
+test('oversized ids -> 400, not 500', async () => {
+  const listId = await newList(A)
+  const groupId = await createGroup(A)
+  const big = '99999999999'
+  assert.equal((await share(A, listId, big)).status, 400)
+  assert.equal((await share(A, big, groupId)).status, 400)
+  assert.equal((await call('GET', `/api/watchlists/${big}/shares`, { token: A.token })).status, 400)
+  assert.equal((await call('DELETE', `/api/watchlists/${listId}/shares/${big}`, { token: A.token })).status, 400)
+  assert.equal((await call('GET', `/api/groups/${big}/watchlists`)).status, 400)
+  assert.equal((await call('GET', `/api/groups/${groupId}/watchlists/${big}`)).status, 400)
+  assert.equal((await call('POST', `/api/groups/${groupId}/watchlists/${big}/copy`, { token: A.token })).status, 400)
+})
