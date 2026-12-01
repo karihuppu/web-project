@@ -11,7 +11,7 @@
 .group-row__name { font-weight: 600; overflow-wrap: anywhere; }
 .group-row__meta { opacity: 0.75; font-size: 0.9rem; }
 .group-row__remove, .group-row__confirm, .group-row__action { margin-left: auto; }
-.group-request-sent { font-weight: 600; color: #15803d; }
+.group-request-sent { font-weight: 600; color: var(--success); }
 .group-row__confirm { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .group-role {
@@ -31,9 +31,9 @@
   width: 100%; box-sizing: border-box; padding: 0.6rem 0.7rem; font: inherit;
   border: 1px solid #8887; border-radius: 6px; background: transparent; color: inherit;
 }
-.group-field [aria-invalid="true"] { border-color: #dc2626; }
+.group-field [aria-invalid="true"] { border-color: var(--danger); }
 .group-optional { font-weight: 400; opacity: 0.7; }
-.group-error { color: #dc2626; font-size: 0.9rem; margin: 0.3rem 0 0; }
+.group-error { color: var(--danger); font-size: 0.9rem; margin: 0.3rem 0 0; }
 .group-visibility { border: 0; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
 .group-visibility label { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 400; }
 

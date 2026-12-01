@@ -1,10 +1,27 @@
+:root {
+  --bg: #141414;
+  --surface: #1f1f1f;
+  --card: #1a1a1a;
+  --ink: #f2f2f2;
+  --muted: #9a9a9a;
+  --border: #333333;
+  --border-input: #4d4d4d;
+  --button: #e50914;
+  --accent: #e50914;
+  --accent-brown: #e50914;
+  --header-text: #f2f2f2;
+  --danger: #ff6b6b;
+  --success: #46d369;
+  --button-hover: #f6121d;
+}
+
 .container {
   width: min(1180px, calc(100% - 80px));
   margin: auto;
 }
 .site-header {
-  background: #292e29;
-  color: #faf6e9;
+  background: #000;
+  color: var(--header-text);
   border-bottom: 1px solid #454b43;
 }
 .site-header__inner {
@@ -17,19 +34,19 @@
   gap: 20px;
 }
 .brand {
-  font-size: 25px;
+  font-size: 28px;
   letter-spacing: -1px;
   font-weight: 600;
   white-space: nowrap;
 }
 .brand > span:first-child {
-  color: #d9ad76;
+  color: var(--accent);
   font-size: 32px;
   vertical-align: middle;
   margin-right: 10px;
 }
 .brand__dot {
-  color: #d9ad76;
+  color: var(--accent);
 }
 .header-link {
   font-size: 14px;
@@ -43,7 +60,7 @@
 .hero {
   position: relative;
   padding: 70px 0 56px;
-  border-bottom: 1px solid #d8d7cd;
+  border-bottom: 1px solid var(--border);
 }
 .eyebrow {
   font-size: 11px;
@@ -61,7 +78,8 @@
 }
 .hero h1 em {
   font-weight: 400;
-  color: #85503a;
+  color: var(--accent-brown);
+  font-size: 130px;
 }
 .hero__intro {
   max-width: 460px;
@@ -71,13 +89,12 @@
 }
 .hero__stamp {
   position: absolute;
-  right: 35px;
-  top: 92px;
-  transform: rotate(10deg);
+  right: 150px;
+  top: 122px;
   border: 1px solid #b4b6a5;
   border-radius: 50%;
-  width: 154px;
-  height: 154px;
+  width: 180px;
+  height: 180px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -87,9 +104,10 @@
   letter-spacing: 4px;
   color: #696f5c;
 }
+
 .hero__stamp span {
-  font-size: 32px;
-  line-height: 1.2;
+  font-size: 30px;
+  line-height: 1.5;
   margin-top: 7px;
   letter-spacing: 0;
 }
@@ -98,7 +116,7 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 24px;
   padding: 32px 0;
-  border-bottom: 1px solid #d8d7cd;
+  border-bottom: 1px solid var(--border);
   margin-bottom: 42px;
 }
 .filters label {
@@ -115,11 +133,11 @@
 .search input,
 .select-field select {
   height: 49px;
-  border: 1px solid #cccfc2;
+  border: 1px solid var(--border-input);
   background: transparent;
   padding: 0 13px;
   width: 100%;
-  color: #292e29;
+  color: var(--ink);
   font-size: 14px;
   min-width: 0;
 }
@@ -134,9 +152,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #2e382d;
+  background: var(--button);
   color: #fffdf3;
-  border: 1px solid #2e382d;
+  border: 1px solid var(--button);
   padding: 12px 20px;
   font-size: 13px;
   font-weight: 600;
@@ -144,11 +162,11 @@
   transition: background 0.15s;
 }
 .button:hover:not(:disabled) {
-  background: #475340;
+  background: var(--button-hover);
 }
 .button--secondary {
   background: transparent;
-  color: #2e382d;
+  color: var(--button);
   border-color: #bdc2b3;
 }
 .button--secondary:hover:not(:disabled) {
@@ -178,7 +196,7 @@
   padding-bottom: 4px;
 }
 .text-link:hover {
-  color: #85503a;
+  color: var(--accent-brown);
 }
 .result-query {
   color: #686b5e;
@@ -277,7 +295,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: #777b6d;
+  color: 	var(--muted);
   margin: 14px 0 6px;
 }
 .movie-card h3 {
@@ -325,7 +343,7 @@
   padding-bottom: 76px;
 }
 .site-footer {
-  border-top: 1px solid #d8d7cd;
+  border-top: 1px solid var(--border);
   color: #77796e;
   font-size: 11px;
 }
@@ -379,7 +397,7 @@
   margin-bottom: 20px;
 }
 .original-title {
-  color: #777b6d;
+  color: 	var(--muted);
   margin-bottom: 18px;
 }
 .genre-tags {
@@ -415,7 +433,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 25px 40px;
-  border-top: 1px solid #d8d7cd;
+  border-top: 1px solid var(--border);
   padding: 20px 0;
   margin: 25px 0 15px;
 }
@@ -429,7 +447,7 @@
   font-size: 19px;
 }
 .reviews {
-  border-top: 1px solid #d8d7cd;
+  border-top: 1px solid var(--border);
   padding-top: 35px;
 }
 .reviews h2 {
@@ -445,9 +463,9 @@
   gap: 20px;
 }
 .review {
-  border: 1px solid #d8d7cd;
+  border: 1px solid var(--border);
   padding: 25px;
-  background: #fbfaf5;
+  background: var(--card);
 }
 .review__header {
   display: flex;
@@ -470,7 +488,7 @@
 .review time {
   display: block;
   font-size: 11px;
-  color: #777b6d;
+  color: 	var(--muted);
   margin: 6px 0 16px;
 }
 .review p {
@@ -498,7 +516,7 @@
   z-index: 20;
   background: #fff;
   padding: 12px;
-  color: #292e29;
+  color: var(--ink);
 }
 .skip-link:focus {
   top: 12px;

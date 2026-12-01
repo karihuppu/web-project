@@ -2,8 +2,8 @@
 
 :root {
   font-family: "DM Sans", Arial, sans-serif;
-  color: #292823;
-  background: #f7f5ee;
+  color: var(--ink);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -18,6 +18,7 @@
 body {
   margin: 0;
   min-width: 320px;
+  background: var(--bg); color: var(--ink); 
 }
 a {
   color: inherit;
@@ -45,7 +46,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #a94d2b;
+  outline: 3px solid var(--accent);
   outline-offset: 4px;
 }
 img {
@@ -75,7 +76,7 @@ select {
 }
 ::selection {
   background: #e4c4ac;
-  color: #241e1a;
+  color: var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -84,4 +85,9 @@ select {
     scroll-behavior: auto !important;
     transition: none !important;
   }
+}
+
+select option {
+  background: #1f1f1f;
+  color: #f2f2f2;
 }
