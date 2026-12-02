@@ -244,11 +244,14 @@ function Catalogue({ params, navigate }) {
           arvosteluja.
         </p>
         <span className="hero__stamp" aria-hidden="true">
-          ELÄVÄT
+          ELOKUVA
           <br />
-          KUVAT
+          ILTA
           <br />
           <span>✳</span>
+          <br />
+          RYHMÄ 13
+          <br />
         </span>
       </section>
       <section className="catalogue" aria-labelledby="results-title">
