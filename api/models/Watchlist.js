@@ -153,7 +153,9 @@ export async function addTmdbMovie(id, userId, tmdbId, movie) {
 
 export async function removeMovie(id, userId, movieId) {
   const list = await findOwned(id, userId);
-  if (!list) return false;
+  if (!list) {
+    return false;
+  }
   const { rowCount } = await pool.query(
     `DELETE FROM watchlist_movies WHERE watchlist_id = $1 AND movie_id = $2`,
     [id, movieId]
