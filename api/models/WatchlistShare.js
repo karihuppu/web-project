@@ -36,7 +36,7 @@ export async function shareList(watchlistId, userId, groupId) {
 }
 
 
-export async function unshare(watchlistId, userId, groupId) {
+export async function removeShare(watchlistId, userId, groupId) {
   const list = await findOwned(watchlistId, userId)
   if (!list) return false
   const { rowCount } = await pool.query(
@@ -48,7 +48,9 @@ export async function unshare(watchlistId, userId, groupId) {
 
 export async function sharesOf(watchlistId, userId) {
   const list = await findOwned(watchlistId, userId)
-  if (!list) return null
+  if (!list) {
+    return null
+  }
   const { rows } = await pool.query(
     `SELECT g.id, g.name, g.visibility, s.shared_at
      FROM watchlist_shares s
@@ -83,7 +85,9 @@ async function findShared(groupId, watchlistId) {
 
 export async function findSharedList(groupId, watchlistId) {
   const list = await findShared(groupId, watchlistId)
-  if (!list) return null
+  if (!list) {
+    return null
+  }
   return { ...list, movies: await moviesOf(watchlistId) }
 }
 

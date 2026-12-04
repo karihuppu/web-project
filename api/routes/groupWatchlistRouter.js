@@ -1,12 +1,12 @@
 import { Router } from 'express'
 import optionalAuth from '../middleware/optionalAuth.js'
 import requireAuth from '../middleware/requireAuth.js'
-import * as C from '../controllers/WatchlistShareController.js'
+import { groupLists, groupList, copy } from '../controllers/WatchlistShareController.js'
 
-const router = Router({ mergeParams: true }) 
+const router = Router({ mergeParams: true })
 
-router.get('/', optionalAuth, C.groupLists)
-router.get('/:id', optionalAuth, C.groupList)
-router.post('/:id/copy', requireAuth, C.copy)
+router.get('/', optionalAuth, groupLists)
+router.get('/:id', optionalAuth, groupList)
+router.post('/:id/copy', requireAuth, copy)
 
 export default router
