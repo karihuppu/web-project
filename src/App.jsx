@@ -208,6 +208,45 @@ function Filters({ params, genres, navigate }) {
   );
 }
 
+
+function TrendingMovies({ navigate }) {
+  const trending = useApi("/api/tmdb/trending");
+  const items = trending.data?.items || [];
+
+  if (trending.loading || trending.error || items.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="trending" aria-labelledby="trending-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">VIIMEISEN KUUKAUDEN AIKANA</p>
+          <h2 id="trending-title">Suosittua juuri nyt</h2>
+        </div>
+      </div>
+      <div className="trending-row">
+        {items.map((movie, index) => (
+          <article className="movie-card trending-card" key={movie.tmdb_id}>
+            <Link
+              href={movie.local_id ? `/movies/${movie.local_id}` : `/tmdb/${movie.tmdb_id}`}
+              navigate={navigate}
+              className="movie-card__link"
+            >
+              <div className={`movie-card__art movie-card__art--${index % 4}`}>
+                <Poster movie={movie} />
+              </div>
+              <h3>{movie.title}</h3>
+              <p className="movie-card__rating">{ratingOf(movie.tmdb_vote_average)}</p>
+            </Link>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+
 function Catalogue({ params, navigate }) {
   const genres = useApi("/api/genres");
   const rawOffset = Number(params.get("offset") || 0);
@@ -254,6 +293,7 @@ function Catalogue({ params, navigate }) {
           <br />
         </span>
       </section>
+      {!filtered && <TrendingMovies navigate={navigate} />}
       <section className="catalogue" aria-labelledby="results-title">
         <Filters
           key={params.toString()}

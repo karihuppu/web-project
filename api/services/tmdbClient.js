@@ -89,5 +89,16 @@ export const createTmdbClient = ({ token, baseUrl = DEFAULT_BASE_URL, timeoutMs 
   const searchMovies = (query, { language, page = 1 } = {}) =>
     request('/search/movie', { query, include_adult: false, language, page })
 
-  return { getMovie, searchMovies }
+  const discoverMovies = ({ language, page = 1, from, to } = {}) =>
+    request('/discover/movie', {
+      language,
+      page,
+      include_adult: false,
+      sort_by: 'popularity.desc',
+      'primary_release_date.gte': from,
+      'primary_release_date.lte': to,
+      'vote_count.gte': 10,
+  })
+
+  return { getMovie, searchMovies, discoverMovies }
 }

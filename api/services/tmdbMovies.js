@@ -113,6 +113,25 @@ export const searchMovies = (query, page) =>
     }
   })
 
+//Kuukauden elokuvat etusivulle
+export const trendingMovies = () =>
+  cached('trending', async () => {
+    const tmdb = getClient()
+    const to = new Date()
+    const from = new Date()
+    from.setDate(to.getDate() - 30)
+    const result = await tmdb.discoverMovies({
+      language: 'fi-FI',
+      from: from.toISOString().slice(0, 10),
+      to: to.toISOString().slice(0, 10),
+    })
+    const results = Array.isArray(result.results) ? result.results : []
+    const items = results
+      .filter((raw) => raw && validId(raw.id) && raw.adult !== true)
+      .map(baseFields)
+    return { items: items.slice(0, 12) }
+  })
+
 // GET /movie/{id} in Finnish, overview from en-US when there is no Finnish one.
 // Adult titles are treated as not found (they are excluded from search too).
 export const getMovieDetails = (tmdbId) =>
