@@ -704,3 +704,16 @@
     padding: 0 8px;
   }
 }
+
+.trending {
+  padding: 40px 0 0;
+}
+.trending-row {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+.trending-card {
+  flex: 0 0 170px;
+}
