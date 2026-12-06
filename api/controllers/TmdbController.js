@@ -1,6 +1,6 @@
 import { badRequest, parsePositiveInt } from '../middleware/validation.js'
 import { localIdsByTmdbIds } from '../models/Movie.js'
-import { searchMovies, getMovieDetails, toHttpError } from '../services/tmdbMovies.js'
+import { searchMovies, getMovieDetails, toHttpError, trendingMovies } from '../services/tmdbMovies.js'
 
 // TMDB returns at most 500 result pages.
 const MAX_PAGE = 500
@@ -26,6 +26,25 @@ const search = async (req, res, next) => {
   }
 }
 
+const trending = async (req, res, next) => {
+  try {
+    const result = await trendingMovies()
+    const local = await localIdsByTmdbIds(result.items.map((movie) => movie.tmdb_id))
+
+    const items = result.items.map((movie) => {
+      let localId = local.get(movie.tmdb_id)
+      if (localId === undefined) {
+        localId = null
+      }
+      return { ...movie, local_id: localId }
+    })
+
+    res.status(200).json({ items: items })
+  } catch (error) {
+    next(toHttpError(error))
+  }
+}
+
 // GET /api/tmdb/movies/:tmdbId
 // When local_id is set the frontend opens /movies/:local_id (reviews live there).
 const movie = async (req, res, next) => {
@@ -44,4 +63,4 @@ const movie = async (req, res, next) => {
   }
 }
 
-export { search, movie }
+export { search, movie, trending }
