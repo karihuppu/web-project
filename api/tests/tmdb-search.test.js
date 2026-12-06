@@ -70,6 +70,13 @@ const tmdbServer = http.createServer((req, res) => {
       .end(JSON.stringify({ page: Number(url.searchParams.get('page')), results, total_pages: 1, total_results: results.length }))
     return
   }
+  // NEW: the front page "trending" request. It answers with the same fake movies as search.
+  if (url.pathname === '/discover/movie') {
+    const results = searchResults(language)
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+      .end(JSON.stringify({ page: 1, results, total_pages: 1, total_results: results.length }))
+    return
+  }
   const match = /^\/movie\/(\d+)$/.exec(url.pathname)
   const answer = match && details[`${match[1]}:${language}`]
   if (!answer) {
@@ -333,4 +340,46 @@ test('an imported movie in a shared list follows the existing group rules', asyn
   assert.equal((await call('GET', `/api/groups/${priv}/watchlists/${list}`)).status, 404)
   assert.equal((await call('GET', `/api/groups/${priv}/watchlists/${list}`, { token: B.token })).status, 404)
   assert.equal((await call('GET', `/api/groups/${priv}/watchlists/${list}`, { token: A.token })).status, 200)
+})
+
+test('trending: movies of the last 30 days from TMDB, ours are marked, adult titles dropped', async () => {
+  seen.length = 0
+  const res = await call('GET', '/api/tmdb/trending')
+  assert.equal(res.status, 200)
+
+  const byId = Object.fromEntries(res.body.items.map((m) => [m.tmdb_id, m]))
+  assert.equal(byId[ids.local].local_id, localMovieId)
+  assert.equal(byId[ids.englishOnly].local_id, null)
+  assert.equal(byId[ids.adult], undefined)
+
+  // What did we ask TMDB for?
+  const request = seen.find((s) => s.path === '/discover/movie')
+  assert.equal(request.auth, `Bearer ${TOKEN}`)
+  assert.equal(request.params.sort_by, 'popularity.desc')
+  assert.equal(request.params.include_adult, 'false')
+
+  const today = new Date().toISOString().slice(0, 10)
+  const monthAgo = new Date()
+  monthAgo.setDate(monthAgo.getDate() - 30)
+  assert.equal(request.params['primary_release_date.lte'], today)
+  assert.equal(request.params['primary_release_date.gte'], monthAgo.toISOString().slice(0, 10))
+
+  // The token is never in the answer
+  assert.ok(!JSON.stringify(res.body).includes(TOKEN))
+})
+
+test('trending: the answer is cached, so TMDB is asked only once', async () => {
+  seen.length = 0
+  await call('GET', '/api/tmdb/trending')
+  await call('GET', '/api/tmdb/trending')
+  const discoverRequests = seen.filter((s) => s.path === '/discover/movie')
+  assert.equal(discoverRequests.length, 1)
+})
+
+test('trending: TMDB down answers 503 in Finnish, our catalogue keeps working', async () => {
+  tmdbDown = true
+  const res = await call('GET', '/api/tmdb/trending')
+  assert.equal(res.status, 503)
+  assert.match(res.body.error.message, /ei ole juuri nyt käytettävissä/)
+  assert.equal((await call('GET', '/api/movies?q=Matrix%20Testi')).status, 200)
 })
