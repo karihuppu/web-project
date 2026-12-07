@@ -1,6 +1,6 @@
 // Minimal SQL migration runner for PostgreSQL.
 //
-// Commands (run from the api folder, see docs/tietokanta.md):
+// Commands (run from the api folder, see docs/tekninen/migraatiot.md):
 //   node db/migrate.js status   - list applied and pending migrations (read-only)
 //   node db/migrate.js migrate  - apply pending migrations from db/migrations
 //   node db/migrate.js seed     - load demo data from db/seeds (idempotent)
