@@ -1,147 +1,59 @@
 # Arkkitehtuuri
 
-Sovellus on yksi Node.js-palvelin, joka antaa sekä React-käyttöliittymän että API:n. Tietokanta on
-Azure Database for PostgreSQL, ja elokuvatiedot tulevat TMDB:stä.
+Elokuvailta toimii tuotannossa yhdellä Node.js-palvelimella. Express jakelee React-käyttöliittymän tiedostot ja vastaa API-pyyntöihin. Sovelluksen tiedot tallennetaan PostgreSQL-tietokantaan. Elokuvia voi hakea myös TMDB:stä.
 
-## 1. Tuotanto (Azure)
+## Tuotanto Azuressa
 
 ```mermaid
-flowchart LR
-    subgraph Client["Käyttäjän laite"]
-        B["Selain<br/>React-sovellus suoritetaan täällä"]
-    end
+flowchart TD
+    B["Selain / React"]
+    A["Azure App Service / Express"]
+    D[("Azure Database for PostgreSQL / cinema_db")]
+    T["TMDB API"]
+    I["TMDB-kuvapalvelu"]
 
-    subgraph AS["Azure App Service (Linux, Node.js 24, Free F1)"]
-        direction TB
-        E["Express<br/>api/index.js"]
-        S["express.static<br/>dist/ (React build)"]
-        R["/api/* reitit<br/>routes → controllers → models"]
-        T["services/tmdb*<br/>TMDB_READ_TOKEN"]
-        P["pg Pool<br/>api/models/db.js"]
-        E --> S
-        E --> R --> P
-        R --> T
-    end
-
-    DB[("Azure Database for PostgreSQL<br/>cinema_db")]
-    TMDB["TMDB API<br/>api.themoviedb.org"]
-    IMG["TMDB-kuvat<br/>image.tmdb.org"]
-
-    B -->|"HTTPS: sivu, JS, CSS"| E
-    B -->|"HTTPS: /api/... (JSON)"| E
-    P -->|"TLS, portti 5432"| DB
-    T -->|"HTTPS + Bearer-token"| TMDB
-    B -.->|"julisteet"| IMG
+    B -->|"HTTPS: sivut ja API-pyynnöt"| A
+    A -->|"TLS, portti 5432"| D
+    A -->|"HTTPS ja Bearer-token"| T
+    B -->|"Elokuvajulisteet"| I
 ```
 
-- React käännetään GitHub Actionsissa (`npm run build`) tiedostoiksi `dist/`. Selain lataa ne Expressiltä ja
-  suorittaa Reactin käyttäjän laitteella.
-- Express (`api/app.js`) palvelee samassa prosessissa sekä API:a (`/api/...`) että `dist/`-tiedostoja. Jos polku ei
-  ala `/api/` ja selain pyytää HTML:ää, Express palauttaa `dist/index.html`, ja React päättää, mikä sivu näytetään.
-  Siksi suora linkki esim. `/movies/7` toimii.
-- Selain ei koskaan ota yhteyttä tietokantaan tai TMDB:n API:in. Vain julisteet haetaan suoraan TMDB:n
-  kuvapalvelusta, koska ne ovat julkisia kuvia.
+Sovellus ajetaan Azure App Servicessä (Linux, Node.js 24, Free F1). Expressin käynnistystiedosto on `api/index.js`, ja API-reitit sekä staattisten tiedostojen tarjoilu määritellään tiedostossa `api/app.js`. Express kuuntelee osoitteessa `0.0.0.0` App Servicen antamaa `PORT`-porttia. App Service huolehtii HTTPS-yhteydestä selaimeen.
 
-**Sama osoite.** Tuotannossa frontendin `baseURL` on `""`, joten pyynnöt menevät samaan osoitteeseen
-(`/api/movies`). CORSia ei silloin tarvita, eikä Azure-osoitetta kirjoiteta koodiin. Kehityksessä käytetään
-`VITE_API_URL`:ää (oletus `http://localhost:3000`). `VITE_*`-arvot päätyvät selaimelle lähtevään JavaScriptiin,
-joten niihin ei saa laittaa salaisuuksia.
+Selain lataa Reactin tiedostot `dist/`-kansiosta. Tuotannossa käyttöliittymä ja API ovat samassa osoitteessa, joten selain voi tehdä pyynnön suoraan polkuun `/api/movies`. Kun selain avaa suoran linkin, kuten `/movies/7`, Express palauttaa `dist/index.html`-tiedoston ja React näyttää oikean sivun.
 
-**Portti.** App Service kertoo portin muuttujassa `PORT`, ja Express kuuntelee osoitetta `0.0.0.0`. HTTPS päättyy
-App Servicen etupäähän.
+Express käyttää PostgreSQL-yhteyksiin `pg`-yhteyspoolia (`api/models/db.js`). Tuotannossa `DB_SSL=true` ottaa käyttöön salatun yhteyden ja palvelimen varmenteen tarkistuksen. Tietokannan palomuurin pitää sallia yhteys App Servicestä.
 
-**`/api/health`** ajaa `SELECT 1` ja vastaa 200 tai 503. Docker Compose käyttää sitä backendin terveystarkistuksena.
+TMDB:n API-kutsut tehdään palvelimelta. Selain lataa julkiset elokuvajulisteet suoraan osoitteesta `image.tmdb.org`. Lisää aiheesta on [TMDB-ohjeessa](tmdb.md).
 
-**Tietokantayhteys.** `DB_SSL=true` salaa yhteyden ja tarkistaa palvelimen varmenteen. PostgreSQL-palvelimen
-palomuurin pitää sallia App Service. Web App (Sweden Central) ja tietokanta (North Europe) ovat eri alueilla, mikä
-lisää vähän viivettä.
+## Esimerkki API-pyynnöstä
 
-## 2. Asetukset ja salaisuudet
+Kun käyttäjä avaa elokuvan sivun `/movies/7`, React hakee tiedot osoitteesta `GET /api/movies/7`. Express ohjaa pyynnön `MovieController`-ohjaimelle, joka tarkistaa tunnisteen ja hakee elokuvan `Movie`-mallin kautta PostgreSQL:stä.
 
-| Missä | Mitä |
+API palauttaa elokuvan tiedot JSON-muodossa. Virheellinen tunniste palauttaa `400` ja puuttuva elokuva `404`. React hakee arvostelut erillisellä pyynnöllä osoitteesta `/api/movies/7/reviews`. Palvelimen virhevastaukset käsitellään tiedostossa `api/middleware/errorHandler.js`.
+
+Lisää reiteistä löytyy [API-kuvauksesta](api.md) ja tiedostojen rooleista [koodikartasta](../kehitys/koodikartta.md).
+
+## Asetukset
+
+| Ympäristö | Asetukset |
 | --- | --- |
-| Azure App Service → Environment variables | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`, `NODE_ENV`, `JWT_SECRET`, `TMDB_READ_TOKEN` |
-| GitHub → Secrets | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (tunnisteita, eivät salasanoja) |
-| Paikallinen `.env` (ei Gitissä) | Kehityksen arvot, malli `.env.example` |
-| Koodi | Ei salaisuuksia. `.env` jätetään pois myös julkaisupaketista. |
+| Azure App Service | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSL`, `NODE_ENV`, `JWT_SECRET`, `TMDB_READ_TOKEN` |
+| GitHub Actions | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` ja `AZURE_SUBSCRIPTION_ID` Azure-kirjautumista varten |
+| Paikallinen kehitys | Oma `.env`, jonka mallina käytetään tiedostoa `.env.example` |
 
-`JWT_SECRET` pitää olla vähintään 32 merkkiä, muuten kirjautuminen ja rekisteröinti vastaavat 503 (muu sivusto
-toimii). Tuotannossa sille tehdään oma satunnainen arvo:
-`node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`.
+`.env` jätetään pois Gitistä ja julkaisupaketista. `VITE_*`-muuttujat näkyvät selaimelle ladattavassa JavaScriptissä, joten niihin ei saa laittaa salaisuuksia. Kirjautuminen ja rekisteröinti edellyttävät vähintään 32 merkin `JWT_SECRET`-arvoa.
 
-## 3. Julkaisu: GitHub Actions → Azure
+## Julkaisu
 
-```mermaid
-flowchart LR
-    A["push main"] --> B["npm ci"]
-    B --> C["npm --prefix api ci<br/>--omit=dev"]
-    C --> D["npm run lint"]
-    D --> E["npm run build<br/>→ dist/"]
-    E --> F["zip: dist/ + api/<br/>+ api/node_modules"]
-    F --> G["azure/login<br/>(OIDC)"]
-    G --> H["azure/webapps-deploy"]
-    H --> I["npm start<br/>node api/index.js"]
-```
+GitHub Actions käynnistää julkaisun, kun `main`-haaraan tulee sovelluskoodin muutoksia. Julkaisun voi käynnistää myös käsin. Pelkät dokumentaatiomuutokset eivät käynnistä sitä.
 
-- Julkaisu käynnistyy pushista `main`iin tai käsin (`workflow_dispatch`). Jos muuttuu vain dokumentaatio
-  (`docs/**`, `*.md`), julkaisua ei tehdä.
-- **Miksi `api/node_modules` on paketissa:** Expressin ja `pg`:n riippuvuudet ovat vain tiedostossa
-  `api/package.json`. Jos Azure asentaisi riippuvuudet juuresta, palvelin ei löytäisi Expressiä.
-- **Kirjautuminen Azureen tehdään OIDC:llä:** GitHub antaa ajolle lyhytikäisen tokenin, jonka Azure vaihtaa omaan
-  tunnukseensa. GitHubiin ei tallenneta Azure-salasanaa. Sovellus itse kirjautuu PostgreSQL:ään tavallisella
-  käyttäjällä ja salasanalla App Settingsistä.
-- **Migraatioita ei ajeta julkaisussa.** Ne ajetaan käsin, ks. [migraatiot.md](migraatiot.md).
+Työnkulku asentaa riippuvuudet, ajaa lint-tarkistuksen ja kokoaa Reactin `dist/`-kansioon. Azureen lähetetään zip-paketti, jossa ovat `dist/`, `api/` ja palvelimen tarvitsemat riippuvuudet (`api/node_modules`). GitHub Actions kirjautuu Azureen OIDC:llä, ja App Service käynnistää Expressin komennolla `npm start`.
 
-## 4. Paikallinen kehitys (Docker Compose)
+Tietokantamigraatiot ajetaan erikseen käsin. Katso [migraatio-ohje](migraatiot.md).
 
-```mermaid
-flowchart LR
-    subgraph Host["Oma kone"]
-        BR["Selain"]
-    end
-    subgraph Compose["Docker Compose"]
-        FE["frontend<br/>Vite :5173"]
-        BE["backend<br/>Express + nodemon :3000"]
-        PG[("database<br/>postgres:18.6 :5432")]
-    end
-    BR -->|"localhost:5173"| FE
-    BR -->|"localhost:3000/api (CORS)"| BE
-    BE -->|"database:5432"| PG
-    BR -.->|"DBeaver: localhost:5432"| PG
-```
+## Paikallinen kehitys
 
-Kontit puhuvat toisilleen palvelun nimellä (`database:5432`), oma kone käyttää julkaistuja portteja
-(`localhost:…`). Ohjeet: [kehitysympäristö](../kehitys/kehitysymparisto.md).
+Docker Composessa Vite on osoitteessa `http://localhost:5173` ja Express osoitteessa `http://localhost:3000`. Käyttöliittymän API-osoitteen voi vaihtaa `VITE_API_URL`-muuttujalla. Express käyttää tietokantaan osoitetta `database:5432`, kun taas omalta koneelta esimerkiksi DBeaver käyttää osoitetta `localhost:5432`.
 
-## 5. Esimerkki: elokuvasivun avaaminen
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Käyttäjä
-    participant B as Selain (React)
-    participant E as Express
-    participant C as MovieController
-    participant M as Movie-malli
-    participant D as PostgreSQL
-
-    U->>B: napsauttaa elokuvakorttia
-    B->>B: history.pushState("/movies/7")
-    B->>E: GET /api/movies/7
-    E->>C: movieRouter → getMovie
-    C->>C: parsePositiveInt(id), virheellinen → 400
-    C->>M: getMovieById(7)
-    M->>D: SELECT … FROM movies WHERE id = $1
-    D-->>M: rivi tai ei mitään
-    alt löytyi
-        C-->>B: 200 JSON
-    else ei löytynyt
-        C-->>B: 404 JSON
-    end
-    B->>E: GET /api/movies/7/reviews
-    E-->>B: 200 JSON
-    B->>U: näyttää tiedot ja arvostelut
-```
-
-Jos SQL-kysely epäonnistuu, controller kutsuu `next(error)`, ja `api/middleware/errorHandler.js` muuttaa virheen
-HTTP-vastaukseksi. Muut sivut toimivat samalla tavalla, ks. [koodikartta](../kehitys/koodikartta.md).
+Docker Compose tarkistaa backendin tilan osoitteesta `/api/health`. Reitti suorittaa tietokannassa kyselyn `SELECT 1` ja palauttaa `200`, jos yhteys toimii, tai `503`, jos yhteys ei toimi. Käynnistysohjeet löytyvät [kehitysympäristön ohjeesta](../kehitys/kehitysymparisto.md).

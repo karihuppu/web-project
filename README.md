@@ -50,7 +50,7 @@ Tarkemmat ohjeet ja yleisimmät ongelmat: [docs/kehitys/kehitysymparisto.md](doc
 Kaikki dokumentit ovat kansiossa [docs/](docs/README.md). Tärkeimmät:
 
 - [Koodikartta](docs/kehitys/koodikartta.md): mikä tiedosto tekee mitä
-- [Vaatimusmäärittely](docs/projekti/vaatimusmaarittely.md) ja [päätökset](docs/projekti/paatokset.md)
+- [Vaatimusmäärittely](docs/projekti/vaatimusmaarittely.md)
 - [API](docs/tekninen/api.md), [tietokanta](docs/tekninen/tietokanta.md), [arkkitehtuuri](docs/tekninen/arkkitehtuuri.md)
 - [Testaus ja demo](docs/kehitys/testaus.md)
 

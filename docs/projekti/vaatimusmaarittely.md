@@ -15,7 +15,7 @@
 
 Vastuualueet perustuvat tähänastiseen työhön, ja tiimi voi tarkentaa niitä.
 
-**Liittyvät dokumentit:** [Tietokanta (ERD)](../tekninen/tietokanta.md) · [Arkkitehtuuri](../tekninen/arkkitehtuuri.md) · [Migraatiot](../tekninen/migraatiot.md) · [API](../tekninen/api.md) · [Päätökset](paatokset.md) · [Testaus ja demo](../kehitys/testaus.md)
+**Liittyvät dokumentit:** [Tietokanta (ERD)](../tekninen/tietokanta.md) · [Arkkitehtuuri](../tekninen/arkkitehtuuri.md) · [Migraatiot](../tekninen/migraatiot.md) · [API](../tekninen/api.md) · [Testaus ja demo](../kehitys/testaus.md)
 
 ## 1. Tausta ja tavoite
 
@@ -53,7 +53,7 @@ Sivuston laajuista ylläpitäjäroolia ei ole ensimmäisessä versiossa.
 
 ## 4. Toiminnalliset vaatimukset
 
-Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmäisen käyttökelpoisen version kannalta välttämätöntä, **Should** tärkeää mutta lykättävissä olevaa ja **Could** mahdollista lisäominaisuutta. Sarake *Tila 9.11.* kuvaa toteutuksen tilannetta; tiimin tekemät tarkennukset: [paatokset.md](paatokset.md).
+Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmäisen käyttökelpoisen version kannalta välttämätöntä, **Should** tärkeää mutta lykättävissä olevaa ja **Could** mahdollista lisäominaisuutta. Sarake *Tila 9.11.* kuvaa toteutuksen tilannetta.
 
 | ID | Issue | Vaatimus | Prioriteetti | Tila 9.11. |
 | --- | --- | --- | --- | --- |

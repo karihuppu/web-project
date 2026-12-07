@@ -18,7 +18,6 @@ ja **tekninen** (miten osat on rakennettu).
 | Kansio | Dokumentti | Sisältö |
 | --- | --- | --- |
 | `projekti/` | [vaatimusmaarittely.md](projekti/vaatimusmaarittely.md) | Tavoite, käyttäjät, vaatimukset FR/NFR, avoimet kysymykset |
-| | [paatokset.md](projekti/paatokset.md) | Tiimin tekemät päätökset, tunnetut rajaukset ja avoimet riskit |
 | `kehitys/` | [koodikartta.md](kehitys/koodikartta.md) | Mistä mikäkin löytyy: kansiot, tiedostot, reitit ja niiden kulku |
 | | [kehitysymparisto.md](kehitys/kehitysymparisto.md) | Docker, `.env`, käynnistys, lokit ja yleiset ongelmat |
 | | [testaus.md](kehitys/testaus.md) | Automaattiset testit ja esittelyn tarkistuslistat |

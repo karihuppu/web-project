@@ -1,57 +1,46 @@
 # Migraatiot ja demodata
 
-Tietokannan rakenne muutetaan aina migraatiolla eli SQL-tiedostolla kansiossa `api/db/migrations/`.
-Rakenne itse on kuvattu tiedostossa [tietokanta.md](tietokanta.md).
+Tietokannan rakennetta muutetaan SQL-migraatioilla, jotka ovat kansiossa `api/db/migrations/`. Taulut ja niiden suhteet on kuvattu [tietokantakaaviossa](tietokanta.md).
 
-## 1. Periaatteet
+## Miten migraatiot toimivat?
 
-- Tiedosto nimetään `NNN_kuvaus.sql` (esim. `007_group_messages.sql`), ja tiedostot ajetaan numerojärjestyksessä.
-- Jokainen migraatio ajetaan omassa transaktiossaan: se onnistuu kokonaan tai ei ollenkaan. Siksi tiedostoon ei
-  kirjoiteta `BEGIN`/`COMMIT`.
-- **Ajettua tiedostoa ei saa muokata.** Työkalu tallentaa jokaisen tiedoston SHA-256-tarkistussumman tauluun
-  `schema_migrations` ja pysähtyy, jos tiedosto on muuttunut. Korjaus tehdään aina uutena tiedostona.
-- Jos kanta ei ole paikallinen (`localhost`, `127.0.0.1` tai `database`), kirjoittavat komennot vaativat
-  lisäksi `--confirm=<tietokannan nimi>`. Näin Azureen ei kirjoiteta vahingossa.
-- Azuressa migraatioita ei ajeta automaattisesti julkaisun yhteydessä. Ne ajetaan käsin (luku 4).
+- Nimeä uusi tiedosto muodossa `NNN_kuvaus.sql` ja käytä seuraavaa vapaata numeroa. Työkalu ajaa tiedostot numerojärjestyksessä.
+- Työkalu ajaa jokaisen tiedoston omassa transaktiossaan. Jos ajo epäonnistuu, kyseisen tiedoston muutokset perutaan. Työkalu huolehtii `BEGIN`- ja `COMMIT`-komennoista.
+- Tee korjaukset aina uudessa tiedostossa. Työkalu tallentaa ajetun tiedoston SHA-256-tarkistussumman `schema_migrations`-tauluun ja keskeyttää ajon, jos tiedosto on muuttunut.
+- Paikalliset palvelinosoitteet ovat `localhost`, `127.0.0.1` ja `database`. Kun kohde on muu palvelin, kirjoittavat komennot vaativat `--confirm=<tietokannan nimi>`.
+- Azuressa migraatiot ajetaan käsin. GitHub Actions julkaisee sovelluksen erikseen.
 
-## 2. Migraatiot
+## Projektin migraatiot
 
-| Tiedosto | Mitä tekee |
+| Tiedosto | Muutos |
 | --- | --- |
-| `001_users_movies_reviews.sql` | `users`, `movies`, `genres`, `movie_genres`, `reviews`; arvostelujen anonymisointi tilin poistossa |
-| `002_watchlists_groups.sql` | `watchlists`, `watchlist_movies`, `groups`, `group_members`; ryhmien triggerit |
-| `003_group_admin_concurrency.sql` | Korjaa ryhmätriggerit rinnakkaisia muutoksia varten (ei uusia tauluja) |
-| `004_private_group_requests.sql` | Yksityisen ryhmän nimen yksilöllisyys, `group_join_requests` |
-| `005_watchlist_shares.sql` | `watchlist_shares`: listan jakaminen ryhmään |
-| `006_watchlist_shares_owner_leaves.sql` | Trigger: jaot poistuvat, kun listan omistaja lähtee ryhmästä |
+| `001_users_movies_reviews.sql` | Käyttäjät, elokuvat, genret ja arvostelut. Arvostelut anonymisoidaan tilin poistossa. |
+| `002_watchlists_groups.sql` | Toivelistat, niiden elokuvat, ryhmät ja jäsenyydet. Sisältää ryhmien ensimmäiset triggerit. |
+| `003_group_admin_concurrency.sql` | Korjaa ylläpitäjän vaihdon ja tyhjän ryhmän poiston, kun jäsenyyksiä muutetaan samaan aikaan. |
+| `004_private_group_requests.sql` | Lisää liittymispyynnöt ja varmistaa yksityisten ryhmien nimien yksilöllisyyden. |
+| `005_watchlist_shares.sql` | Mahdollistaa toivelistan jakamisen ryhmään. |
+| `006_watchlist_shares_owner_leaves.sql` | Poistaa listan jaon ryhmästä, kun listan omistajan jäsenyys päättyy. |
 
-Seuraava vapaa numero on **007**.
+## Komennot
 
-## 3. Komennot
+Aja komennot `api`-kansiossa. Dockerissa voit ajaa saman komennon esimerkiksi muodossa `docker compose exec backend npm run db:status`.
 
-Komennot ajetaan kansiossa `api` (tai Dockerissa `docker compose exec backend npm run …`).
-
-| Komento | Mitä tekee |
+| Komento | Mitä se tekee |
 | --- | --- |
-| `npm run db:status` | Näyttää ajetut ja odottavat migraatiot. Vain luku. |
-| `npm run db:migrate` | Ajaa odottavat migraatiot |
-| `npm run db:seed` | Lataa demodatan (ei kaksoiskappaleita, ei muuta olemassa olevia rivejä) |
-| `npm run db:check` | Tarkistaa rajoitteet ja triggerit transaktiossa ja tekee lopuksi ROLLBACKin |
+| `npm run db:status` | Näyttää ajetut ja odottavat migraatiot. |
+| `npm run db:migrate` | Ajaa odottavat migraatiot. |
+| `npm run db:seed` | Lisää demodatan ja ohittaa jo olemassa olevat rivit. |
+| `npm run db:check` | Testaa tietokannan rajoitteet ja triggerit ja peruu testimuutokset `ROLLBACK`-komennolla. |
 
-Työkalu lukee yhteystiedot samoista muuttujista kuin sovellus (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,
-`DB_PASSWORD`, `DB_SSL`): ensin komentorivin ympäristömuuttujat, sitten juuren `.env`. **Ensimmäinen rivi
-`Target: …` kertoo, mihin kantaan olet yhteydessä. Tarkista se aina.**
+Työkalu lukee yhteysasetukset `DB_*`-ympäristömuuttujista. Puuttuvat arvot luetaan projektin juuren `.env`-tiedostosta. Tarkista tulosteen `Target:`-riviltä palvelin ja tietokannan nimi ennen muutoksia. Paikallinen käynnistys on kuvattu [kehitysympäristön ohjeessa](../kehitys/kehitysymparisto.md).
 
-Paikallinen käyttö Dockerilla: [kehitysympäristö](../kehitys/kehitysymparisto.md).
+## Migraatioiden ajaminen Azuressa
 
-## 4. Azure (`cinema_db`)
+Tämän projektin tuotantotietokanta on `cinema_db`. Salli oman koneesi IP-osoite PostgreSQL-palvelimen *Networking*-asetuksissa, kuten DBeaver-yhteyttä varten. Jätä `mydb` ja `api/init.sql` tämän ajon ulkopuolelle. `init.sql` sisältää komennon, joka poistaa `test`-taulun.
 
-Ennen ajoa: oman koneen IP-osoite pitää sallia PostgreSQL-palvelimen *Networking*-asetuksissa (sama asia, jota
-DBeaver vaatii). Tietokantaa `mydb` ei käsitellä, eikä `api/init.sql`:ää ajeta Azureen (siinä on
-`DROP TABLE IF EXISTS test`).
+### 1. Aseta yhteys ja tarkista kohde
 
-PowerShell, projektin juuresta. Aseta **kaikki** `DB_*`-muuttujat, muuten puuttuvat arvot luetaan paikallisesta
-`.env`:stä. Salasana kysytään piilotettuna, joten se ei jää tiedostoon eikä komentohistoriaan.
+Aloita projektin juuresta PowerShellissä. Aseta kaikki kuusi `DB_*`-muuttujaa, jotta paikallisen `.env`-tiedoston arvot eivät sekoitu Azure-yhteyteen. Salasana annetaan piilotettuna.
 
 ```powershell
 cd api
@@ -59,72 +48,67 @@ $env:DB_HOST = '<palvelin>.postgres.database.azure.com'
 $env:DB_PORT = '5432'
 $env:DB_NAME = 'cinema_db'
 $env:DB_USER = '<käyttäjä>'
-$env:DB_SSL  = 'true'
+$env:DB_SSL = 'true'
 $secure = Read-Host 'cinema_db password' -AsSecureString
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $secure).Password
 
-npm run db:status                              # tarkista Target-rivi ja odottavat migraatiot
+npm run db:status
+```
+
+Varmista `Target:`-riviltä, että palvelin on oikea, tietokanta on `cinema_db` ja SSL on käytössä. Katso myös, mitkä migraatiot odottavat ajoa.
+
+### 2. Aja migraatiot ja tarkista tulos
+
+```powershell
 npm run db:migrate -- --confirm=cinema_db
-npm run db:status                              # 0 pending
+```
 
+Kun ajo onnistuu, tarkista tila ja poista yhteysasetukset PowerShell-istunnosta.
+
+```powershell
+npm run db:status
 Remove-Item Env:DB_PASSWORD, Env:DB_HOST, Env:DB_PORT, Env:DB_NAME, Env:DB_USER, Env:DB_SSL
+Remove-Variable secure
 ```
 
-Lopuksi tarkista sovelluksesta `https://<web-app>/api/health` (200).
+Tavoite on `0 pending`. Tarkista lopuksi, että julkaistun sovelluksen `/api/health` palauttaa `200`.
 
-**Järjestys:** jos uusi backend-versio käyttää uutta taulua, aja migraatio **ennen** kuin julkaisu menee `main`iin.
-Muuten uudet reitit vastaavat 500, kunnes migraatio on ajettu.
+Jos uusi backend tarvitsee uuden taulun, aja migraatio ennen julkaisua silloin, kun nykyinen backend toimii myös uuden skeeman kanssa. Jos muutos rikkoo yhteensopivuuden, sovi migraation ja julkaisun järjestys tiimin kanssa ennen ajoa.
 
-## 5. Migraatio 003
+## Jos migraatio pysähtyy
 
-Migraatio 003 korvaa ryhmätriggerit. Ennen kuin säännöt tiukentuvat, se tarkistaa nykyisen datan. Jos löytyy
-ryhmä, jossa on jäseniä mutta ei ylläpitäjää, tai tyhjä ryhmä, migraatio pysähtyy ("Migration 003 stopped") eikä
-muuta mitään. Uudessa kannassa näin ei tapahdu.
+### 003 – Ryhmässä ei ole ylläpitäjää
 
-Diagnostiikka (vain luku):
+Migraatio 003 pysähtyy, jos kannassa on tyhjä ryhmä tai ryhmä, jolla on jäseniä mutta ei ylläpitäjää. Seuraava kysely näyttää molemmat tapaukset.
 
 ```sql
--- ryhmät, joissa on jäseniä mutta ei ylläpitäjää
-SELECT g.id, g.name, g.created_by,
-       (SELECT count(*) FROM group_members m WHERE m.group_id = g.id) AS members
+SELECT g.id, g.name, g.created_by, count(m.user_id) AS member_count
 FROM groups g
-WHERE EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id)
-  AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.role = 'admin');
-
--- tyhjät ryhmät
-SELECT g.id, g.name, g.created_by, g.created_at
-FROM groups g
-WHERE NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id);
+LEFT JOIN group_members m ON m.group_id = g.id
+GROUP BY g.id, g.name, g.created_by
+HAVING count(*) FILTER (WHERE m.role = 'admin') = 0;
 ```
 
-Jos rivejä tulee, sovi tiimin kanssa, kuka ryhmän ylläpitäjäksi nimetään
-(`UPDATE group_members SET role = 'admin' WHERE group_id = … AND user_id = …`) tai poistetaanko tyhjä ryhmä
-(`DELETE FROM groups WHERE id = …`). Mitään ei korjata automaattisesti.
+Jos tuloksia tulee, sopikaa tiimin kanssa, kenestä tehdään ryhmän ylläpitäjä tai poistetaanko tyhjä ryhmä. Aja migraatio uudelleen, kun tiedot on korjattu.
 
-## 6. Migraatio 004
+### 004 – Yksityisillä ryhmillä on sama nimi
 
-Migraatio 004 tekee yksityisen ryhmän nimestä yksilöllisen. Jos kannassa on jo kaksi samannimistä yksityistä
-ryhmää, migraatio pysähtyy ("Migration 004 stopped") ja kertoo ryhmien id:t.
-
-Diagnostiikka (vain luku):
+Migraatio 004 pysähtyy, jos yksityisillä ryhmillä on sama nimi, kun kirjainkoko ja nimen alussa ja lopussa olevat välilyönnit jätetään huomiotta.
 
 ```sql
-SELECT lower(btrim(name)) AS normalized, array_agg(id ORDER BY id) AS ids, array_agg(name ORDER BY id) AS names
+SELECT lower(btrim(name)) AS normalized_name,
+       array_agg(id ORDER BY id) AS group_ids,
+       array_agg(name ORDER BY id) AS names
 FROM groups
 WHERE visibility = 'private'
 GROUP BY lower(btrim(name))
 HAVING count(*) > 1;
 ```
 
-Jos rivejä tulee, sovi uusi nimi ryhmän ylläpitäjän kanssa ja nimeä yksi ryhmä uudelleen
-(`UPDATE groups SET name = '…' WHERE id = …`).
+Sovi uusi nimi ryhmän ylläpitäjän kanssa ja aja migraatio uudelleen, kun nimet on korjattu.
 
-## 7. Demodata
+## Demodata
 
-`api/db/seeds/demo_seed.sql` lisää 9 genreä, 6 elokuvaa oikeilla TMDB-tunnisteilla, 3 demokäyttäjää
-(`anna.demo@example.com`, `mikko.demo@example.com`, `laura.demo@example.com`), 6 arvostelua, 2 toivelistaa ja
-2 ryhmää jäsenineen.
+`npm run db:seed` ajaa tiedoston `api/db/seeds/demo_seed.sql`. Se lisää 9 genreä, 6 elokuvaa oikeilla TMDB-tunnisteilla, 3 demokäyttäjää, 6 arvostelua, 2 toivelistaa ja 2 ryhmää jäsenineen. Komennon voi ajaa uudelleen, sillä se ohittaa olemassa olevat rivit.
 
-- Seedin voi ajaa monta kertaa: olemassa olevat rivit ohitetaan.
-- Demokäyttäjillä ei ole toimivaa salasanaa (`password_hash` alkaa `!`), joten niillä ei voi kirjautua.
-- Seed ei sisällä julisteita eikä TMDB-arvioita. Ne haetaan komennolla `tmdb:sync-movie-details`, ks. [tmdb.md](tmdb.md).
+Demokäyttäjillä ei ole toimivaa salasanaa. Luo käyttöliittymässä oma testitili, jos haluat kokeilla kirjautumista. Julisteet ja TMDB-arviot täydennetään erikseen. Katso [TMDB-ohje](tmdb.md).

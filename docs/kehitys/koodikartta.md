@@ -34,169 +34,53 @@ web-project/
 Frontendillä ja backendillä on omat riippuvuutensa: juuren `package.json` (React, Vite, ESLint) ja
 `api/package.json` (Express, pg, bcryptjs, jsonwebtoken).
 
-## 2. Miten pyyntö kulkee backendissä
+Kun haluat muuttaa sivua, aloita `src/`-kansiosta. Kun haluat muuttaa API-vastausta tai tietokantahakua, aloita `api/`-kansiosta. Alla on tavallisimmat paikat, joista muutosta kannattaa lähteä tekemään.
 
-Jokainen ominaisuus on tehty samalla kaavalla: **route → controller → model → PostgreSQL**.
+## Mistä aloitan?
 
-```text
-GET /api/movies/7
-  app.js                      app.use('/api/movies', movieRouter)
-  routes/movieRouter.js       router.get('/:id', getMovie)
-  controllers/MovieController.js  getMovie: tarkistaa id:n, kutsuu mallia, palauttaa 200 tai 404
-  models/Movie.js             getMovieById: SELECT … FROM movies WHERE id = $1
-  models/db.js                pg.Pool (yhteys tietokantaan)
-```
-
-- **Route** kertoo vain, mikä funktio vastaa mihinkin osoitteeseen, ja lisää tarvittaessa `requireAuth`- tai
-  `optionalAuth`-middlewaren.
-- **Controller** lukee parametrit, tarkistaa ne (`middleware/validation.js`) ja päättää HTTP-statuksen.
-- **Model** sisältää SQL:n. Kaikki kyselyt ovat parametrisoituja (`$1`, `$2`).
-- Virhe menee `next(error)`-kutsulla tiedostoon `middleware/errorHandler.js`, joka muuttaa sen JSON-vastaukseksi.
-- TMDB-kutsut eivät mene malliin vaan `services/`-kansioon.
-
-## 3. Backend tiedosto tiedostolta
-
-### Reitit ja niiden tiedostot
-
-| Polku | Route | Controller | Model / service |
-| --- | --- | --- | --- |
-| `/api/health` | `app.js` (suoraan) | – | `models/db.js` |
-| `/api/movies` | `routes/movieRouter.js` | `MovieController.js`, `ReviewController.js` | `Movie.js`, `Review.js` |
-| `/api/genres` | `routes/genreRouter.js` | `GenreController.js` | `Genre.js` |
-| `/api/auth` | `routes/authRouter.js` | `AuthController.js` | `User.js`, `config/auth.js` |
-| `/api/watchlists` | `routes/WatchlistRouter.js` | `WatchlistController.js`, `WatchlistShareController.js` | `Watchlist.js`, `WatchlistShare.js` |
-| `/api/groups` | `routes/groupRouter.js` | `GroupController.js` | `Group.js` |
-| `/api/groups/:groupId/watchlists` | `routes/groupWatchlistRouter.js` | `WatchlistShareController.js` | `WatchlistShare.js` |
-| `/api/tmdb` | `routes/tmdbRouter.js` | `TmdbController.js` | `services/tmdbMovies.js`, `Movie.js` |
-| `/api/tests` | `routes/testRouter.js` | `TestController.js` | `Test.js` (vanha esimerkki) |
-
-Tarkemmat vastaukset ja virhekoodit: [api.md](../tekninen/api.md).
-
-### Middleware ja asetukset
-
-| Tiedosto | Mitä tekee |
+| Mitä haluan muuttaa? | Mistä aloitan? |
 | --- | --- |
-| `middleware/requireAuth.js` | Lukee `Authorization: Bearer <token>`, tarkistaa JWT:n ja että käyttäjä on yhä olemassa → `req.userId`. Muuten 401. |
-| `middleware/optionalAuth.js` | Sama, mutta ilman tokenia pyyntö jatkuu vieraana (esim. julkisen ryhmän sivu). |
-| `middleware/validation.js` | `parsePositiveInt` (id:t 1–2147483647), `parsePagination` (limit/offset), `badRequest` |
-| `middleware/errorHandler.js` | Kaikki virheet JSONiksi. PostgreSQL-virhekoodit → 400/409/503, rajoitteiden nimet → suomenkieliset kenttäviestit. |
-| `config/auth.js` | `JWT_SECRET` (vähintään 32 merkkiä), tokenin voimassaolo 24 h, bcrypt cost 10 |
+| Etusivun asettelu, elokuvakortti tai juliste | [`src/App.jsx`](../../src/App.jsx). `Catalogue` näyttää valikoiman ja `Poster` julisteen. Tyylit ovat tiedostossa [`src/App.css`](../../src/App.css). |
+| Oman valikoiman haku, lajittelu tai genresuodatus | [`api/models/Movie.js`](../../api/models/Movie.js), funktio `getMovies`. Pyyntö tarkistetaan ensin [`MovieController.js`](../../api/controllers/MovieController.js) -tiedostossa. |
+| TMDB-tulokset, ajankohtaiset elokuvat tai ulkoisen elokuvan sivu | [`src/App.jsx`](../../src/App.jsx), komponentit `TmdbResults`, `TrendingMovies` ja `TmdbMoviePage`. Palvelimen logiikka on tiedostossa [`tmdbMovies.js`](../../api/services/tmdbMovies.js). |
+| Elokuvan tietosivu ja julkiset arvostelut | [`src/App.jsx`](../../src/App.jsx), komponentit `MoviePage` ja `Reviews`. |
+| Oman arvostelun tähdet, kommentti, muokkaus tai poisto | [`src/reviews/MyReview.jsx`](../../src/reviews/MyReview.jsx). API-kutsut ovat tiedostossa [`reviewApi.js`](../../src/reviews/reviewApi.js) ja SQL tiedostossa [`api/models/Review.js`](../../api/models/Review.js). |
+| Kirjautumis- tai rekisteröintilomake | [`src/auth/AuthPages.jsx`](../../src/auth/AuthPages.jsx). Kirjautuneen käyttäjän tila ja kirjautumispyynnöt ovat tiedostossa [`AuthContext.jsx`](../../src/auth/AuthContext.jsx). |
+| Nimimerkin vaihto tai tilin poisto | [`src/auth/AccountSettings.jsx`](../../src/auth/AccountSettings.jsx) käyttöliittymälle ja [`api/models/User.js`](../../api/models/User.js) tietokantamuutoksille. |
+| Toivelista tai *Lisää listalle* -painike | [`src/auth/WatchlistPages.jsx`](../../src/auth/WatchlistPages.jsx). API-kutsut ovat tiedostossa [`watchlists.js`](../../src/auth/watchlists.js). |
+| TMDB-elokuvan tallennus omaan kantaan | [`api/models/Watchlist.js`](../../api/models/Watchlist.js), funktio `addTmdbMovie`. Tallennus tehdään, kun elokuva lisätään listalle. |
+| Ryhmien haku ja uuden ryhmän luonti | [`src/groups/GroupsPage.jsx`](../../src/groups/GroupsPage.jsx). |
+| Ryhmän jäsenet, ylläpito ja liittymispyynnöt | [`src/groups/GroupPage.jsx`](../../src/groups/GroupPage.jsx). API-kutsut ovat tiedostossa [`groupApi.js`](../../src/groups/groupApi.js) ja tietokantalogiikka tiedostossa [`api/models/Group.js`](../../api/models/Group.js). |
+| Listan jakaminen, ryhmän jaetut listat tai listan kopiointi | [`src/groups/ListSharing.jsx`](../../src/groups/ListSharing.jsx). Palvelimella aloita tiedostosta [`WatchlistShareController.js`](../../api/controllers/WatchlistShareController.js) tai [`WatchlistShare.js`](../../api/models/WatchlistShare.js). |
 
-### Mallit (SQL)
+## Kun muutos koskee useampaa tiedostoa
 
-| Tiedosto | Tärkeimmät funktiot |
+**Uusi sivu tai osoite.** Reititys on `App`-funktiossa tiedostossa [`src/App.jsx`](../../src/App.jsx). Se käyttää selaimen History APIa. React käynnistyy tiedostosta [`src/main.jsx`](../../src/main.jsx), jossa sovellus kääritään `AuthProvider`-komponenttiin.
+
+**Yhteiset tyylit.** Värit ja perustyylit ovat tiedostossa [`src/index.css`](../../src/index.css). Yhteisiä nappeja ja elokuvakortteja muokataan tiedostossa `App.css`. Tilin, toivelistojen, ryhmien ja oman arvostelun tyylit löytyvät komponenttien vierestä.
+
+**Uusi API-reitti.** Lisää osoite sopivaan tiedostoon kansiossa [`api/routes/`](../../api/routes/). Controller tarkistaa pyynnön ja muodostaa vastauksen. PostgreSQL-kyselyt ovat `api/models/`-kansiossa ja TMDB-kutsut `api/services/`-kansiossa. Jos lisäät kokonaan uuden reitittimen, kytke se tiedostoon [`api/app.js`](../../api/app.js). Käynnistys ja portti ovat tiedostossa [`api/index.js`](../../api/index.js).
+
+Esimerkiksi `GET /api/movies/7` kulkee näin:
+
+1. `api/app.js` ohjaa `/api/movies`-pyynnön tiedostoon `routes/movieRouter.js`.
+2. Reititin kutsuu `MovieController.js`-tiedoston `getMovie`-funktiota, joka tarkistaa tunnisteen.
+3. `models/Movie.js` hakee rivin funktiolla `getMovieById`. Tietokantayhteys tulee tiedostosta `models/db.js`.
+4. Controller palauttaa elokuvan JSONina tai vastaa `404`, jos sitä ei löydy.
+
+**Kirjautuminen ja virheet.** [`requireAuth.js`](../../api/middleware/requireAuth.js) tarkistaa tokenin ja käyttäjätilin. [`optionalAuth.js`](../../api/middleware/optionalAuth.js) sallii pyynnön myös vieraana, jos tokenia ei lähetetä. Yhteiset parametritarkistukset ovat tiedostossa [`validation.js`](../../api/middleware/validation.js). Jos virheviesti näkyy selaimessa eri muodossa kuin API-vastauksessa, tarkista ensin [`errorHandler.js`](../../api/middleware/errorHandler.js) ja sitten kyseisen näkymän API-kutsu.
+
+**Tietokannan säännöt.** Ryhmän ylläpitäjä vaihtuu migraation [`003`](../../api/db/migrations/003_group_admin_concurrency.sql) triggerissä. Jaetun listan näkyvyys ryhmässä päättyy, kun listan omistajan jäsenyys poistuu. Jaon poistaa migraation [`006`](../../api/db/migrations/006_watchlist_shares_owner_leaves.sql) triggeri. Tee uudet rakennemuutokset omassa SQL-tiedostossa kansiossa `api/db/migrations/`. Katso [migraatio-ohje](../tekninen/migraatiot.md).
+
+## Komennot, testit ja julkaisu
+
+| Jos etsit… | Katso täältä |
 | --- | --- |
-| `models/db.js` | `pool`: yhteysasetukset `DB_*`-muuttujista, aikakatkaisu 5 s |
-| `models/Movie.js` | `getMovies` (haku, genre, järjestys), `getMovieById`, `getMovieReviews`, `localIdsByTmdbIds` |
-| `models/Review.js` | oma arvostelu: `findOwnReview`, `createReview`, `updateOwnReview`, `deleteOwnReview` |
-| `models/User.js` | rekisteröinti ja kirjautuminen, `updateNickname`, `deleteUserAccount` (lukitsee käyttäjän ryhmät) |
-| `models/Watchlist.js` | omat listat, elokuvan lisäys `movie_id`:llä tai `tmdb_id`:llä (`addTmdbMovie`, transaktio) |
-| `models/WatchlistShare.js` | listan jakaminen ryhmään, ryhmän listat, kopiointi omaksi listaksi |
-| `models/Group.js` | ryhmät, jäsenet, liittymispyynnöt. `withGroupLock` lukitsee ryhmän ennen jäsenyyden muutosta. |
-| `models/Genre.js`, `models/Test.js` | genret, vanha esimerkkitaulu |
+| Paikalliset asetukset ja kontit | [`.env.example`](../../.env.example), [`docker-compose.yml`](../../docker-compose.yml) ja [käynnistysohje](kehitysymparisto.md). |
+| Frontendin tai backendin riippuvuudet | Juuren [`package.json`](../../package.json) ja backendin [`api/package.json`](../../api/package.json). |
+| Demodata tai tietokannan tarkistukset | [`demo_seed.sql`](../../api/db/seeds/demo_seed.sql) ja [`schema_checks.sql`](../../api/db/checks/schema_checks.sql). Komennot löytyvät [migraatio-ohjeesta](../tekninen/migraatiot.md). |
+| TMDB:n julisteiden, kuvausten tai arvioiden päivitys | [`tmdb-sync-movie-details.js`](../../api/scripts/tmdb-sync-movie-details.js) käynnistää päivityksen. Varsinainen logiikka on tiedostossa [`movieDetailsSync.js`](../../api/services/movieDetailsSync.js). Ajo-ohje on [TMDB-dokumentissa](../tekninen/tmdb.md). |
+| API-testit ja esittelyn tarkistuslista | [`api/tests/`](../../api/tests/) ja [testausohje](testaus.md). |
+| Azuren julkaisu | [`.github/workflows/azure-cinema.yml`](../../.github/workflows/azure-cinema.yml) ja [arkkitehtuurikuvaus](../tekninen/arkkitehtuuri.md). |
 
-### TMDB (`services/`)
-
-| Tiedosto | Mitä tekee |
-| --- | --- |
-| `tmdbClient.js` | HTTP-asiakas TMDB:n API:lle: `getMovie`, `searchMovies`, `discoverMovies`. Token vain palvelimella. |
-| `tmdbMovies.js` | Sovelluksen käyttämät TMDB-funktiot: haku, ajankohtaiset (`trendingMovies`), elokuvan tiedot, välimuisti 10 min, virheet suomeksi |
-| `tmdbValues.js` | TMDB-arvojen tarkistus (keskiarvo 0–10, äänimäärä) |
-| `movieDetailsSync.js` | Käsin ajettava synkronointi: julisteet ja kuvaukset tai `--ratings-only` |
-| `../scripts/tmdb-sync-movie-details.js` | Komentorivi edelliselle (`npm run tmdb:sync-movie-details`) |
-
-Lisää: [tmdb.md](../tekninen/tmdb.md).
-
-### Tietokantakansio (`api/db/`)
-
-| Tiedosto | Mitä tekee |
-| --- | --- |
-| `migrations/001…006_*.sql` | Taulujen rakenne. Ajettua tiedostoa ei muokata. |
-| `migrate.js` | `npm run db:status / db:migrate / db:seed / db:check` |
-| `connection.js` | Yhteysasetukset migraatiotyökalulle ja `--confirm`-tarkistus ei-paikalliselle kannalle |
-| `seeds/demo_seed.sql` | Demodata (6 elokuvaa, 3 demokäyttäjää ilman salasanaa) |
-| `checks/schema_checks.sql` | Rajoitteiden ja triggerien tarkistukset, lopuksi ROLLBACK |
-| `../init.sql` | Vanha Docker-esimerkin taulu `test`. **Ei ajeta Azureen.** |
-
-## 4. Frontend
-
-### Sivut: URL → komponentti
-
-Reititys on tehty itse (History API) tiedostossa `src/App.jsx`, funktiossa `App`. React Routeria ei käytetä.
-
-| URL | Komponentti | Tiedosto |
-| --- | --- | --- |
-| `/` | `Catalogue` (+ `TrendingMovies` ilman hakua, `TmdbResults` haun kanssa) | `src/App.jsx` |
-| `/movies/:id` | `MoviePage` (+ `MyReview`, `Reviews`, `AddToWatchlist`) | `src/App.jsx` |
-| `/tmdb/:tmdbId` | `TmdbMoviePage` (TMDB-elokuva, jota ei vielä ole omassa kannassa) | `src/App.jsx` |
-| `/login`, `/register`, `/account` | `LoginPage`, `RegisterPage`, `AccountPage` | `src/auth/AuthPages.jsx` |
-| `/watchlists`, `/watchlists/:id` | `WatchlistsPage`, `WatchlistPage` (+ `ShareListPanel`) | `src/auth/WatchlistPages.jsx` |
-| `/groups` | `GroupsPage` | `src/groups/GroupsPage.jsx` |
-| `/groups/:id` | `GroupPage` (+ `SharedLists`) | `src/groups/GroupPage.jsx` |
-| `/groups/:id/watchlists/:listId` | `SharedListPage` | `src/groups/ListSharing.jsx` |
-| muu | 404-sivu | `src/App.jsx` |
-
-Express palauttaa tuotannossa `dist/index.html` kaikille poluille, jotka eivät ala `/api/`, joten suorat linkit
-(esim. `/movies/7`) toimivat myös sivua päivitettäessä.
-
-### Tiedostot
-
-| Tiedosto | Sisältö |
-| --- | --- |
-| `main.jsx` | Käynnistää Reactin ja kääri sovelluksen `AuthProvider`-komponenttiin |
-| `App.jsx` | Reititys, ylä- ja alapalkki, `useApi`-hook, `Poster`, elokuvaluettelo ja -sivu, TMDB-osat |
-| `auth/AuthContext.jsx` | Kirjautunut käyttäjä (`user`), `login`, `register`, `logout`, `updateNickname`, `deleteAccount` |
-| `auth/useAuth.js` | `useAuth`-hook, tokenin avain `TOKEN_KEY`, `authHeaders()`, turvallinen `?next=`-paluu |
-| `auth/AuthPages.jsx` | Kirjautumis- ja rekisteröintilomakkeet, tilisivu, ylävalikon kirjautumislinkit (`AuthNav`) |
-| `auth/AccountSettings.jsx` | Nimimerkin vaihto ja tilin poisto |
-| `auth/WatchlistPages.jsx` | Toivelistat ja `AddToWatchlist` (elokuvan sivulla) |
-| `groups/GroupsPage.jsx` | Omat ryhmät, ryhmän luonti, julkisten ryhmien haku, yksityisen ryhmän haku |
-| `groups/GroupPage.jsx` | Yhden ryhmän sivu: jäsenet, liittyminen, eroaminen, ylläpito, liittymispyynnöt |
-| `groups/ListSharing.jsx` | Listan jakaminen ryhmään ja ryhmän jaetut listat |
-| `reviews/MyReview.jsx` | Oma arvostelu: tähdet, kommentti, muokkaus, poisto, luonnos vanhentuneen tokenin varalle |
-
-### API-kutsut
-
-| Tiedosto | Kutsuu |
-| --- | --- |
-| `App.jsx` (`useApi`) | `/api/movies`, `/api/genres`, `/api/tmdb/*` (julkiset GET-pyynnöt) |
-| `auth/AuthContext.jsx` | `/api/auth/*` |
-| `auth/watchlists.js` | `/api/watchlists/*` |
-| `groups/groupApi.js` | `/api/groups/*`, listojen jakaminen |
-| `reviews/reviewApi.js` | `/api/movies/:id/review(s)` |
-
-Jokaisella tiedostolla on oma `axios`-instanssi samalla `baseURL`-säännöllä: tuotannossa `""` (sama domain),
-kehityksessä `VITE_API_URL` tai `http://localhost:3000`. Token luetaan `localStorage`sta avaimella `token`.
-
-### Tyylit
-
-`index.css` (värit ja perusasetukset), `App.css` (yhteiset luokat kuten `.button`, `.message`, elokuvakortit) ja
-jokaisen kansion oma CSS (`auth.css`, `account.css`, `watchlist.css`, `groups.css`, `myReview.css`).
-Luokkien etuliite kertoo, mihin osaan ne kuuluvat (esim. `group-`, `wl-`, `my-review`).
-
-## 5. Asetukset ja julkaisu
-
-| Tiedosto | Mitä tekee |
-| --- | --- |
-| `.env` (ei Gitissä) / `.env.example` | Paikalliset asetukset: portit, `DB_*`, `JWT_SECRET`, `TMDB_READ_TOKEN` |
-| `docker-compose.yml` | Kolme konttia: `frontend` (Vite), `backend` (Express + nodemon), `database` (PostgreSQL 18.6) |
-| `Dockerfile`, `api/Dockerfile` | Frontend- ja backend-kontit |
-| `vite.config.js`, `eslint.config.js` | Vite ja lint |
-| `.github/workflows/azure-cinema.yml` | Push `main`iin → lint → build → zip → julkaisu Azureen (ei aja migraatioita) |
-
-## 6. Mistä löydän…
-
-| Kysymys | Vastaus |
-| --- | --- |
-| …missä token tarkistetaan? | `api/middleware/requireAuth.js` |
-| …missä salasana tiivistetään? | `api/controllers/AuthController.js` (bcrypt), asetukset `api/config/auth.js` |
-| …mistä virheviestit tulevat? | Backend: `api/middleware/errorHandler.js` ja controllerit. Frontend: API-tiedostot (`toError` tiedostoissa `groupApi.js` ja `reviewApi.js`, `MESSAGES` tiedostossa `AuthContext.jsx`, `call` tiedostossa `watchlists.js`). |
-| …missä elokuvaluettelon haku ja järjestys tehdään? | `api/models/Movie.js`, `getMovies` ja `SORTS` |
-| …miten ryhmän ylläpitäjä vaihtuu, kun ylläpitäjä eroaa? | Tietokannan trigger (migraatio 003), ks. [tietokanta.md](../tekninen/tietokanta.md#ryhmien-säännöt) |
-| …miksi jaettu lista katoaa ryhmästä, kun omistaja eroaa? | Trigger migraatiossa 006 (`group_members_remove_shares`) |
-| …miten TMDB-elokuva tallennetaan omaan kantaan? | `api/models/Watchlist.js`, `addTmdbMovie` (kun elokuva lisätään listalle) |
-| …mistä etusivun "ajankohtaiset" tulevat? | `GET /api/tmdb/trending` → `api/services/tmdbMovies.js`, `trendingMovies` |
-| …miten uusi sivu lisätään? | Uusi komponentti ja uusi ehto `App`-funktion reititykseen `src/App.jsx`:ssä |
-| …miten uusi API-reitti lisätään? | Route → controller → model, reititin `api/app.js`:ään, testi `api/tests/`:iin, kuvaus `api.md`:hen |
-| …miten tietokantaa muutetaan? | Uusi tiedosto `api/db/migrations/007_….sql`, ks. [migraatiot.md](../tekninen/migraatiot.md) |
-| …missä testit ovat? | `api/tests/`, ks. [testaus.md](testaus.md) |
+Jos tarvitset pyynnön kentät tai vastauskoodit, katso [API-kuvaus](../tekninen/api.md).

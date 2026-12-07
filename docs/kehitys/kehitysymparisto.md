@@ -1,123 +1,78 @@
 # Kehitysympäristö
 
-Paikallisesti sovellus ajetaan Docker Composella. Se käynnistää kolme konttia: frontend (Vite), backend (Express)
-ja tietokanta (PostgreSQL 18.6).
+Paikallinen sovellus käynnistetään Docker Composella. Se käynnistää Viten, Expressin ja PostgreSQL:n.
 
-```text
-Selain ──► frontend :5173 (Vite)
-   └─────► backend  :3000 (Express) ──► database :5432 (PostgreSQL)
+## Ensimmäinen käynnistys
+
+Käynnistä [Docker Desktop](https://www.docker.com/products/docker-desktop/). Aja sitten PowerShellissä:
+
+```powershell
+git clone https://github.com/karihuppu/web-project.git
+cd web-project
+Copy-Item .env.example .env
+docker compose up --build
 ```
 
-## 1. Ensimmäinen käynnistys
+`.env.example` sisältää paikallisen kehityksen oletusasetukset. Selaa omaa elokuvavalikoimaa myös ilman TMDB-tokenia. Jos haluat käyttää TMDB-hakua, lisää token [TMDB-ohjeen](../tekninen/tmdb.md) mukaan.
 
-1. Asenna [Docker Desktop](https://www.docker.com/products/docker-desktop/) ja Node.js 24 (sama versio kuin konteissa ja GitHub Actionsissa).
-   Käynnistä Docker Desktop ennen komentoja (tarkistus: `docker version` näyttää sekä Clientin että Serverin).
-2. Kloonaa repositorio ja luo `.env` mallista:
+Avaa toinen terminaali projektin juuressa ja luo taulut sekä demodata:
 
-   ```powershell
-   git clone https://github.com/karihuppu/web-project.git
-   cd web-project
-   Copy-Item .env.example .env
-   ```
+```bash
+docker compose exec backend npm run db:migrate
+docker compose exec backend npm run db:seed
+```
 
-   `.env.example`:n arvot toimivat paikallisesti sellaisenaan. `TMDB_READ_TOKEN` jää tyhjäksi, jos sinulla ei ole
-   TMDB-tokenia: silloin oma valikoima toimii, mutta TMDB-haku näyttää virheen.
-3. Käynnistä kontit:
+- **Sovellus** [localhost:5173](http://localhost:5173)
+- **API** [localhost:3000/api/movies](http://localhost:3000/api/movies)
+- **Terveystarkistus** [localhost:3000/api/health](http://localhost:3000/api/health)
 
-   ```bash
-   docker compose up --build
-   ```
+Luo oma testitili rekisteröitymällä. Demokäyttäjillä ei voi kirjautua.
 
-   Ensimmäinen käynnistys kestää, koska Docker lataa imaget ja asentaa riippuvuudet.
-4. Luo taulut ja demodata toisessa terminaalissa:
-
-   ```bash
-   docker compose exec backend npm run db:migrate
-   docker compose exec backend npm run db:seed
-   ```
-
-5. Avaa selaimessa:
-
-   | Mitä | Osoite |
-   | --- | --- |
-   | Sovellus | http://localhost:5173 |
-   | API | http://localhost:3000/api/movies |
-   | Terveystarkistus | http://localhost:3000/api/health |
-
-Demodatan käyttäjät (Anna, Mikko, Laura) eivät voi kirjautua. Luo itsellesi testitili rekisteröitymällä.
-
-## 2. Päivittäinen käyttö
+## Päivittäinen käyttö
 
 | Tilanne | Komento |
 | --- | --- |
 | Käynnistä taustalle | `docker compose up -d` |
-| `git pull`in jälkeen (uusia migraatioita) | `docker compose exec backend npm run db:migrate` |
-| Uusi riippuvuus `api/package.json`:ssa | `docker compose build backend` ja `docker compose up` |
-| Konttien tila | `docker compose ps` (backend ja database näyttävät `healthy`) |
-| Lokit | `docker compose logs -f backend` |
-| Pysäytä | `docker compose down` (data säilyy) |
+| Aja uudet migraatiot `git pull`in jälkeen | `docker compose exec backend npm run db:migrate` |
+| Backendin riippuvuudet muuttuivat | `docker compose up --build backend` |
+| Tarkista konttien tila | `docker compose ps` |
+| Seuraa backendin lokia | `docker compose logs -f backend` |
+| Pysäytä kontit ja säilytä data | `docker compose down` |
 
-Lähdekoodi on liitetty kontteihin, joten muutokset näkyvät heti (Vite päivittää selaimen, nodemon käynnistää
-backendin uudelleen).
+Vite päivittää sivun ja nodemon käynnistää backendin uudelleen, kun lähdekoodi muuttuu. **`docker compose down -v` poistaa paikallisen tietokannan datan.** Tavalliseen pysäytykseen riittää `docker compose down`.
 
-**Varo `docker compose down -v`:** se poistaa tietokannan volyymin ja kaiken datan. Migraatioita varten volyymia ei
-tarvitse koskaan poistaa.
+## Tietokantayhteys omalta koneelta
 
-## 3. Portit ja yhteydet
+Backend käyttää Dockerin sisällä osoitetta `database:5432`. DBeaver, pgAdmin ja omalta koneelta ajettavat komennot käyttävät osoitetta `localhost:5432` tai `.env`-tiedoston `DB_EXPOSED_PORT`-arvoa. Paikallinen oletustietokanta on `mydb` ja käyttäjä `postgres`.
 
-Kontit puhuvat toisilleen palvelun nimellä: backend ottaa yhteyden osoitteeseen `database:5432`, ei
-`localhost:5432`. Omalta koneelta (esim. DBeaver tai pgAdmin) tietokanta löytyy osoitteesta
-`localhost:<DB_EXPOSED_PORT>`, oletuksena `localhost:5432`, tietokanta `mydb`, käyttäjä `postgres`.
+Jos portti `5432` on jo käytössä, aseta `.env`-tiedostoon `DB_EXPOSED_PORT=5433` ja aja `docker compose up -d`. Käytä omalta koneelta porttia `5433`. Dockerin sisällä backend käyttää edelleen osoitetta `database:5432`.
 
-Selain hakee sivun Vitesta (5173) ja kutsuu API:a toisesta portista (3000). Siksi backendissä on `cors()`.
-Tuotannossa sivu ja API ovat samassa osoitteessa, ks. [arkkitehtuuri.md](../tekninen/arkkitehtuuri.md).
+## Käynnistys ilman Dockeria
 
-## 4. Ilman Dockeria
+Tarvitset Node.js 24:n ja käynnissä olevan PostgreSQL-tietokannan. Aseta `.env`-tiedostoon `DB_HOST=localhost` sekä tietokannan portti, nimi ja tunnukset. Aja projektin juuressa:
 
-Jos PostgreSQL on jo omalla koneella:
-
-```powershell
+```bash
 npm ci
 npm --prefix api ci
-# .env: DB_HOST=localhost ja DB_PORT oman PostgreSQL:n portti
 npm --prefix api run db:migrate
-npm --prefix api run dev     # backend, http://localhost:3000
-npm run dev                  # frontend toisessa terminaalissa, http://localhost:5173
+npm --prefix api run dev
 ```
 
-Myös Docker-kantaa voi käyttää omalta koneelta ajetulla komennolla, kun ohitat isäntänimen:
+Käynnistä käyttöliittymä toisessa terminaalissa komennolla `npm run dev`. Halutessasi voit ladata demodatan komennolla `npm --prefix api run db:seed`.
 
-```powershell
-cd api
-$env:DB_HOST = 'localhost'
-$env:DB_PORT = '5432'   # sama kuin .env:n DB_EXPOSED_PORT
-npm run db:status
-```
-
-## 5. Ennen PR:ää
+## Ennen pull requestia
 
 ```bash
 npm run lint
 npm run build
-npm --prefix api test     # vaatii testikannan, ks. testaus.md
 ```
 
-GitHub Actions ajaa lintin ja buildin julkaisun yhteydessä. Jos lint epäonnistuu, Azureen ei julkaista mitään.
+API-testit ajetaan erillisellä testikannalla. Katso [testausohje](testaus.md).
 
-## 6. Yleisiä ongelmia
+## Jos käynnistys ei onnistu
 
-**Docker ei vastaa.** Käynnistä Docker Desktop ja kokeile `docker version`.
-
-**Kontti ei käynnisty.** Katso `docker compose ps` ja `docker compose logs backend` (tai `database`).
-
-**Portti 5432 on jo käytössä.** Koneella on todennäköisesti oma PostgreSQL. Joko pysäytä se
-(PowerShell: `Get-Service *postgres*` ja `Stop-Service <nimi>`, tarvittaessa järjestelmänvalvojana) tai vaihda
-`.env`:ssä `DB_EXPOSED_PORT=5433` ja käynnistä kontit uudelleen. Backendin ei tarvitse muuttua, koska se käyttää
-yhä osoitetta `database:5432`.
-
-**Kirjautuminen vastaa 503.** `.env`:stä puuttuu `JWT_SECRET` tai se on alle 32 merkkiä.
-
-**TMDB-haku näyttää virheen.** `TMDB_READ_TOKEN` puuttuu tai on väärä, ks. [tmdb.md](../tekninen/tmdb.md).
-
-**Muutin `api/init.sql`:ää, mutta mikään ei muuttunut.** `init.sql` ajetaan vain, kun volyymi luodaan ensimmäisen
-kerran. Sovelluksen taulut tulevat joka tapauksessa migraatioista, joten `init.sql`:ää ei yleensä tarvitse muuttaa.
+- **Docker ei vastaa.** Käynnistä Docker Desktop ja tarkista yhteys komennolla `docker version`.
+- **Kontti ei käynnisty.** Tarkista tila komennolla `docker compose ps` ja katso lokit komennolla `docker compose logs backend` tai `docker compose logs database`.
+- **Kirjautuminen palauttaa `503`.** Tarkista, että `.env`-tiedoston `JWT_SECRET` on vähintään 32 merkkiä.
+- **TMDB-haku ei toimi.** Tarkista `TMDB_READ_TOKEN`. Katso [TMDB-ohje](../tekninen/tmdb.md).
+- **`api/init.sql`-muutos ei näy.** Tiedosto ajetaan vain tietokannan volyymin ensimmäisellä käynnistyskerralla. Tee sovelluksen taulumuutokset [migraatioilla](../tekninen/migraatiot.md).
