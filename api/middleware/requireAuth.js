@@ -1,12 +1,9 @@
 import jwt from 'jsonwebtoken'
 import { getJwtSecret, JWT_ALGORITHM } from '../config/auth.js'
 import { userExists } from '../models/User.js'
+import { httpError } from './validation.js'
 
-const unauthorized = () => {
-  const error = new Error('Kirjaudu sisään jatkaaksesi.')
-  error.status = 401
-  return error
-}
+const unauthorized = () => httpError(401, 'Kirjaudu sisään jatkaaksesi.')
 
 // Checks "Authorization: Bearer <token>", that the account still exists,
 // and stores the user id in req.userId.

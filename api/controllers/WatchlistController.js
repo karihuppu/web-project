@@ -1,122 +1,123 @@
-import * as Watchlist from "../models/Watchlist.js";
-import { parsePositiveInt } from "../middleware/validation.js";
-import { getMovieDetails, toHttpError } from "../services/tmdbMovies.js";
+import * as Watchlist from '../models/Watchlist.js'
+import { httpError, toId } from '../middleware/validation.js'
+import { getMovieDetails, toHttpError } from '../services/tmdbMovies.js'
 
-const fail = (res, status, message) =>
-  res.status(status).json({ error: { message, status } }); // matches the format your frontend parses
+// Every route requires login (requireAuth in the router). The owner is always req.userId;
+// someone else's list answers 404, so its existence is not revealed.
 
-// Same rules as the rest of the API: digits only, 1..2147483647 (PostgreSQL INTEGER).
-// A larger id used to reach the database and answer 500. JSON numbers in the body are accepted too.
-const toId = (v) => {
-  const value = typeof v === "number" && Number.isInteger(v) ? String(v) : v;
-  try {
-    return parsePositiveInt(value, "id");
-  } catch {
-    return null;
-  }
-};
+const badId = () => httpError(400, 'Virheellinen tunniste.')
+const listNotFound = () => httpError(404, 'Listaa ei löytynyt.')
 
+// Characters like PostgreSQL char_length counts them (code points, not UTF-16 units).
+const length = (text) => [...text].length
+
+// GET /api/watchlists
 export async function list(req, res, next) {
   try {
-    res.json({ watchlists: await Watchlist.listByUser(req.userId) });
-  } catch (e) { next(e); }
+    res.json({ watchlists: await Watchlist.listByUser(req.userId) })
+  } catch (error) {
+    next(error)
+  }
 }
 
+// POST /api/watchlists { name }
 export async function create(req, res, next) {
   try {
-    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
-    if (name.length < 1 || name.length > 100) {
-      return fail(res, 400, "Listan nimen pitää olla 1–100 merkkiä.");
-    }
-    const watchlist = await Watchlist.create(req.userId, name);
-    res.status(201).json({ watchlist });
-  } catch (e) {
-    if (e.code === "23505") return fail(res, 409, "Sinulla on jo lista tällä nimellä.");
-    next(e);
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+    if (length(name) < 1 || length(name) > 100) throw httpError(400, 'Listan nimen pitää olla 1–100 merkkiä.')
+    const watchlist = await Watchlist.create(req.userId, name)
+    res.status(201).json({ watchlist })
+  } catch (error) {
+    if (error.code === '23505') return next(httpError(409, 'Sinulla on jo lista tällä nimellä.'))
+    next(error)
   }
 }
 
+// GET /api/watchlists/:id
 export async function get(req, res, next) {
   try {
-    const id = toId(req.params.id);
-    if (!id) return fail(res, 400, "Virheellinen listan tunniste.");
-    const watchlist = await Watchlist.findOwned(id, req.userId);
-    if (!watchlist) return fail(res, 404, "Listaa ei löytynyt."); 
-    res.json({ watchlist: { ...watchlist, movies: await Watchlist.moviesOf(id) } });
-  } catch (e) { next(e); }
+    const id = toId(req.params.id)
+    if (!id) throw httpError(400, 'Virheellinen listan tunniste.')
+    const watchlist = await Watchlist.findOwned(id, req.userId)
+    if (!watchlist) throw listNotFound()
+    res.json({ watchlist: { ...watchlist, movies: await Watchlist.moviesOf(id) } })
+  } catch (error) {
+    next(error)
+  }
 }
 
+// DELETE /api/watchlists/:id
 export async function remove(req, res, next) {
   try {
-    const id = toId(req.params.id);
-    if (!id) return fail(res, 400, "Virheellinen listan tunniste.");
-    if (!(await Watchlist.remove(id, req.userId))) return fail(res, 404, "Listaa ei löytynyt.");
-    res.status(204).end();
-  } catch (e) { next(e); }
+    const id = toId(req.params.id)
+    if (!id) throw httpError(400, 'Virheellinen listan tunniste.')
+    if (!(await Watchlist.remove(id, req.userId))) throw listNotFound()
+    res.status(204).end()
+  } catch (error) {
+    next(error)
+  }
 }
 
-// Body { tmdb_id }: a movie found in TMDB search, also one that is not in our database yet.
-// Order: owner check -> TMDB details (outside the transaction) -> transaction in the model.
-async function addTmdbMovie(req, res, id) {
-  const tmdbId = toId(req.body.tmdb_id);
-  if (!id || !tmdbId) return fail(res, 400, "Virheellinen tunniste.");
-  // Cheap check first: a foreign or missing list never causes a TMDB request.
-  if (!(await Watchlist.findOwned(id, req.userId))) return fail(res, 404, "Listaa ei löytynyt.");
-
-  let details = null;
-  if (!(await Watchlist.localMovieId(tmdbId))) {
-    try {
-      details = await getMovieDetails(tmdbId);
-    } catch (error) {
-      throw toHttpError(error);
-    }
-  }
-  let result = await Watchlist.addTmdbMovie(id, req.userId, tmdbId, details);
-  if (result.status === "needs_details") {
-    try {
-      details = await getMovieDetails(tmdbId);
-    } catch (error) {
-      throw toHttpError(error);
-    }
-    result = await Watchlist.addTmdbMovie(id, req.userId, tmdbId, details);
-  }
-  if (result.status === "not_found") return fail(res, 404, "Listaa ei löytynyt.");
-  if (result.status === "exists") {
-    return res.status(409).json({
-      error: { message: "Elokuva on jo tällä listalla.", status: 409 },
-      movie_id: result.movieId,
-    });
-  }
-  res.status(201).json({ item: result.item, movie_id: result.movieId, imported: result.created });
-}
-
+// POST /api/watchlists/:id/movies { movie_id } or { tmdb_id }
 export async function addMovie(req, res, next) {
   try {
-    const id = toId(req.params.id);
-    const hasTmdb = req.body?.tmdb_id !== undefined;
-    const hasLocal = req.body?.movie_id !== undefined;
-    if (hasTmdb && hasLocal) return fail(res, 400, "Anna joko movie_id tai tmdb_id, ei molempia.");
-    if (hasTmdb) return await addTmdbMovie(req, res, id);
-    const movieId = toId(req.body?.movie_id);
-    if (!id || !movieId) return fail(res, 400, "Virheellinen tunniste.");
-    const row = await Watchlist.addMovie(id, req.userId, movieId);
-    if (!row) return fail(res, 404, "Listaa ei löytynyt.");
-    res.status(201).json({ item: row });
-  } catch (e) {
-    if (e.code === "23505") return fail(res, 409, "Elokuva on jo tällä listalla.");
-    if (e.code === "23503") return fail(res, 404, "Elokuvaa ei löytynyt.");
-    next(e);
+    const body = req.body ?? {}
+    if (body.movie_id !== undefined && body.tmdb_id !== undefined) {
+      throw httpError(400, 'Anna joko movie_id tai tmdb_id, ei molempia.')
+    }
+    const id = toId(req.params.id)
+    if (body.tmdb_id !== undefined) return await addTmdbMovie(req, res, id, toId(body.tmdb_id))
+
+    const movieId = toId(body.movie_id)
+    if (!id || !movieId) throw badId()
+    const item = await Watchlist.addMovie(id, req.userId, movieId)
+    if (!item) throw listNotFound()
+    res.status(201).json({ item })
+  } catch (error) {
+    if (error.code === '23505') return next(httpError(409, 'Elokuva on jo tällä listalla.'))
+    // The list was deleted after the owner check, or the movie does not exist.
+    if (error.code === '23503' && error.constraint === 'watchlist_movies_watchlist_id_fkey') return next(listNotFound())
+    if (error.code === '23503') return next(httpError(404, 'Elokuvaa ei löytynyt.'))
+    next(toHttpError(error)) // TMDB errors -> 404 / 503 with a Finnish message
   }
 }
 
+// { tmdb_id }: a movie from TMDB search that may not be in our database yet.
+// TMDB is called BEFORE the transaction, so no database connection waits for the network.
+async function addTmdbMovie(req, res, id, tmdbId) {
+  if (!id || !tmdbId) throw badId()
+  // Owner check first: a foreign or missing list never causes a TMDB request.
+  if (!(await Watchlist.findOwned(id, req.userId))) throw listNotFound()
+
+  const details = (await Watchlist.localMovieId(tmdbId)) ? null : await getMovieDetails(tmdbId)
+  let result = await Watchlist.addTmdbMovie(id, req.userId, tmdbId, details)
+  if (result.status === 'needs_details') {
+    // The movie row disappeared between the two checks: fetch the details and try once more.
+    result = await Watchlist.addTmdbMovie(id, req.userId, tmdbId, await getMovieDetails(tmdbId))
+  }
+
+  if (result.status === 'not_found') throw listNotFound()
+  if (result.status === 'exists') {
+    // movie_id lets the frontend link to the movie that is already on the list.
+    return res.status(409).json({
+      error: { message: 'Elokuva on jo tällä listalla.', status: 409 },
+      movie_id: result.movieId,
+    })
+  }
+  res.status(201).json({ item: result.item, movie_id: result.movieId, imported: result.created })
+}
+
+// DELETE /api/watchlists/:id/movies/:movieId
 export async function removeMovie(req, res, next) {
   try {
-    const id = toId(req.params.id);
-    const movieId = toId(req.params.movieId);
-    if (!id || !movieId) return fail(res, 400, "Virheellinen tunniste.");
+    const id = toId(req.params.id)
+    const movieId = toId(req.params.movieId)
+    if (!id || !movieId) throw badId()
     if (!(await Watchlist.removeMovie(id, req.userId, movieId))) {
-      return fail(res, 404, "Elokuvaa ei löytynyt listalta.");
+      throw httpError(404, 'Elokuvaa ei löytynyt listalta.')
     }
-    res.status(204).end();
-  } catch (e) { next(e); }
+    res.status(204).end()
+  } catch (error) {
+    next(error)
+  }
 }

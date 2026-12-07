@@ -1,15 +1,12 @@
 import { movieExists } from '../models/Movie.js'
 import { findOwnReview, createReview, updateOwnReview, deleteOwnReview } from '../models/Review.js'
-import { parsePositiveInt } from '../middleware/validation.js'
 import { userExists } from '../models/User.js'
+import { httpError, parsePositiveInt } from '../middleware/validation.js'
 
 // The author is ALWAYS req.userId from the verified JWT (requireAuth).
 // Fields such as user_id or author in the request body are ignored.
 
 const COMMENT_MAX = 2000 // same limit as reviews_comment_chk
-
-const httpError = (status, message, fields) =>
-  Object.assign(new Error(message), { status, ...(fields ? { fields } : {}) })
 
 const movieNotFound = () => httpError(404, 'Elokuvaa ei löytynyt.')
 const noOwnReview = () => httpError(404, 'Et ole vielä arvioinut tätä elokuvaa.')

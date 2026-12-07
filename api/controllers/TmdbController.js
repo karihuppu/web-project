@@ -5,8 +5,14 @@ import { searchMovies, getMovieDetails, toHttpError, trendingMovies } from '../s
 // TMDB returns at most 500 result pages.
 const MAX_PAGE = 500
 
+// Adds local_id to every TMDB movie: movies.id when the movie is already in our database, otherwise null.
+// The frontend then opens /movies/:local_id (our page with reviews) instead of /tmdb/:tmdbId.
+const withLocalIds = async (items) => {
+  const local = await localIdsByTmdbIds(items.map((movie) => movie.tmdb_id))
+  return items.map((movie) => ({ ...movie, local_id: local.get(movie.tmdb_id) ?? null }))
+}
+
 // GET /api/tmdb/search?q=<full or partial title>&page=1
-// Every item has local_id: movies.id when the movie is already in our database, otherwise null.
 const search = async (req, res, next) => {
   try {
     if (typeof req.query.q !== 'string') throw badRequest('q is required')
@@ -16,37 +22,23 @@ const search = async (req, res, next) => {
     const page = parsePositiveInt(req.query.page, 'page', { defaultValue: 1, max: MAX_PAGE })
 
     const result = await searchMovies(q, page)
-    const local = await localIdsByTmdbIds(result.items.map((movie) => movie.tmdb_id))
-    res.status(200).json({
-      ...result,
-      items: result.items.map((movie) => ({ ...movie, local_id: local.get(movie.tmdb_id) ?? null })),
-    })
+    res.status(200).json({ ...result, items: await withLocalIds(result.items) })
   } catch (error) {
     next(toHttpError(error))
   }
 }
 
-const trending = async (req, res, next) => {
+// GET /api/tmdb/trending -> front page: popular movies released during the last 30 days
+const trending = async (_req, res, next) => {
   try {
     const result = await trendingMovies()
-    const local = await localIdsByTmdbIds(result.items.map((movie) => movie.tmdb_id))
-
-    const items = result.items.map((movie) => {
-      let localId = local.get(movie.tmdb_id)
-      if (localId === undefined) {
-        localId = null
-      }
-      return { ...movie, local_id: localId }
-    })
-
-    res.status(200).json({ items: items })
+    res.status(200).json({ items: await withLocalIds(result.items) })
   } catch (error) {
     next(toHttpError(error))
   }
 }
 
 // GET /api/tmdb/movies/:tmdbId
-// When local_id is set the frontend opens /movies/:local_id (reviews live there).
 const movie = async (req, res, next) => {
   try {
     const tmdbId = parsePositiveInt(req.params.tmdbId, 'tmdbId')

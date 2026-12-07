@@ -1,14 +1,12 @@
 import { getAllTests } from '../models/Test.js'
 
-const getTests = async (req, res, next) => {
+// GET /api/tests: the old example table from the course template.
+const getTests = async (_req, res, next) => {
   try {
-    const result = await getAllTests()
-    res.status(200).json(result.rows || [])
+    res.status(200).json(await getAllTests())
   } catch (error) {
-    next(error) 
+    next(error)
   }
 }
 
-export {
-  getTests
-}
+export { getTests }

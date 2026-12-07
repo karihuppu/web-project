@@ -9,23 +9,23 @@
 //     an existing text (e.g. our short Finnish description) is never overwritten;
 //   * any TMDB error (timeout, HTTP error, empty response) keeps the current data of that movie.
 
-import { voteAverage, voteCount } from './tmdbValues.js'
-
-export const VALID_POSTER_PATH = /^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i
+import { VALID_POSTER_PATH, voteAverage, voteCount } from './tmdbValues.js'
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 
-export const syncMovieDetails = async ({ db, tmdb, dryRun = false, onlyTmdbIds = null, log = console.log }) => {
-  const params = []
-  let where = ''
-  if (onlyTmdbIds?.length) {
-    params.push(onlyTmdbIds)
-    where = 'WHERE tmdb_id = ANY($1::int[])'
-  }
-  const { rows: movies } = await db.query(
-    `SELECT id, tmdb_id, title, overview, poster_path FROM movies ${where} ORDER BY id`,
-    params,
+// Movies to check: all of them, or only the given TMDB ids (--only=603,27205).
+// columns is a fixed string from this file, never user input.
+const loadMovies = async (db, columns, onlyTmdbIds) => {
+  const filter = onlyTmdbIds?.length > 0
+  const { rows } = await db.query(
+    `SELECT ${columns} FROM movies ${filter ? 'WHERE tmdb_id = ANY($1::int[])' : ''} ORDER BY id`,
+    filter ? [onlyTmdbIds] : [],
   )
+  return rows
+}
+
+export const syncMovieDetails = async ({ db, tmdb, dryRun = false, onlyTmdbIds = null, log = console.log }) => {
+  const movies = await loadMovies(db, 'id, tmdb_id, title, overview, poster_path', onlyTmdbIds)
 
   const summary = { checked: 0, updated: 0, unchanged: 0, errors: 0 }
 
@@ -122,17 +122,11 @@ const showAverage = (value) => (value === null ? 'null' : Number(value).toFixed(
 const showRatings = (average, count) => `${showAverage(average)} / ${count === null ? 'null' : count} votes`
 
 export const syncMovieRatings = async ({ db, tmdb, dryRun = false, onlyTmdbIds = null, log = console.log }) => {
-  const params = []
-  let where = ''
-  if (onlyTmdbIds?.length) {
-    params.push(onlyTmdbIds)
-    where = 'WHERE tmdb_id = ANY($1::int[])'
-  }
   // NUMERIC as float8: pg returns NUMERIC as a string.
-  const { rows: movies } = await db.query(
-    `SELECT id, tmdb_id, title, tmdb_vote_average::float8 AS tmdb_vote_average, tmdb_vote_count
-     FROM movies ${where} ORDER BY id`,
-    params,
+  const movies = await loadMovies(
+    db,
+    'id, tmdb_id, title, tmdb_vote_average::float8 AS tmdb_vote_average, tmdb_vote_count',
+    onlyTmdbIds,
   )
 
   const summary = { checked: 0, updated: 0, unchanged: 0, errors: 0 }

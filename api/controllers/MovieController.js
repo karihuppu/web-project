@@ -1,11 +1,7 @@
 import { SORTS, getMovies, getMovieById, getMovieReviews, movieExists } from '../models/Movie.js'
-import { badRequest, parsePositiveInt, parsePagination } from '../middleware/validation.js'
+import { httpError, badRequest, parsePositiveInt, parsePagination, parseSearch } from '../middleware/validation.js'
 
-const notFound = () => {
-  const error = new Error('Movie not found')
-  error.status = 404
-  return error
-}
+const notFound = () => httpError(404, 'Elokuvaa ei löytynyt.')
 
 // GET /api/movies?sort=newest|rating|title&genre=<id>&q=<text>&limit=20&offset=0
 const listMovies = async (req, res, next) => {
@@ -15,13 +11,7 @@ const listMovies = async (req, res, next) => {
       throw badRequest(`sort must be one of: ${Object.keys(SORTS).join(', ')}`)
     }
 
-    let search = null
-    if (req.query.q !== undefined) {
-      if (typeof req.query.q !== 'string') throw badRequest('q must be a string')
-      search = req.query.q.trim() || null
-      if (search && search.length > 100) throw badRequest('q is too long')
-    }
-
+    const search = parseSearch(req.query.q)
     const { limit, offset } = parsePagination(req.query)
     const genreId = parsePositiveInt(req.query.genre, 'genre')
 

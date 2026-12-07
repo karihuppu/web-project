@@ -121,6 +121,21 @@ test('invalid ids answer 400, never 500 (also values outside INTEGER)', async ()
   assert.equal((await call('DELETE', `/api/watchlists/${listId}/movies/99999999999`, { token: A.token })).status, 400)
 })
 
+test('list name length is counted in characters like the database (emoji count as one)', async () => {
+  const emoji = '\u{1F3AC}' // clapper board: one character, two UTF-16 units
+  const ok = await call('POST', '/api/watchlists', { token: A.token, body: { name: emoji.repeat(100) } })
+  assert.equal(ok.status, 201, JSON.stringify(ok.body))
+  const tooLong = await call('POST', '/api/watchlists', { token: A.token, body: { name: emoji.repeat(101) } })
+  assert.equal(tooLong.status, 400)
+  assert.equal(tooLong.body.error.message, 'Listan nimen pitää olla 1–100 merkkiä.')
+})
+
+test('unknown movie answers 404 in Finnish', async () => {
+  const res = await call('GET', '/api/movies/2147483647')
+  assert.equal(res.status, 404)
+  assert.equal(res.body.error.message, 'Elokuvaa ei löytynyt.')
+})
+
 test('deleting a list removes its movies but not the movie; deleting the account removes the lists', async () => {
   const listId = await createList(A, `Poisto ${run}`)
   await call('POST', `/api/watchlists/${listId}/movies`, { token: A.token, body: { movie_id: movieId } })
