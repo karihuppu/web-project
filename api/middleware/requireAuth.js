@@ -13,7 +13,7 @@ const unauthorized = () => {
 // A token of a deleted account -> 401. A database failure is NOT turned into 401:
 // it goes to errorHandler as 500/503, so it is not mistaken for a bad token.
 // Note: the account can still be deleted after this check; writes are protected by the
-// foreign keys and row locks in the database (see docs/api.md, "Tilin poisto").
+// foreign keys and row locks in the database (see docs/tekninen/api.md, "DELETE /api/auth/me").
 const requireAuth = async (req, _res, next) => {
   try {
     const header = req.get('authorization') || ''

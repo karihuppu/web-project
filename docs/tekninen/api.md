@@ -19,6 +19,7 @@ Kehityksessä perusosoite on `VITE_API_URL` (oletus `http://localhost:3000`), tu
 | GET | `/api/genres` | Genret suodatusta varten | #9 |
 | GET | `/api/tmdb/search?q=&page=` | Elokuvahaku TMDB:stä nimellä tai sen osalla (julkinen) | #1, #3 |
 | GET | `/api/tmdb/movies/:tmdbId` | TMDB-elokuvan tiedot tai oma `local_id` (julkinen) | #3 |
+| GET | `/api/tmdb/trending` | Etusivun ajankohtaiset elokuvat TMDB:stä (julkinen) | #2 |
 | POST | `/api/auth/register` | Rekisteröinti → token + käyttäjä | #4 |
 | POST | `/api/auth/login` | Kirjautuminen → token + käyttäjä | #4 |
 | GET | `/api/auth/me` | Kirjautunut käyttäjä (vaatii tokenin) | #4 |
@@ -30,6 +31,9 @@ Kehityksessä perusosoite on `VITE_API_URL` (oletus `http://localhost:3000`), tu
 | DELETE | `/api/watchlists/:id` | Oman toivelistan poisto (vaatii tokenin) | #5 |
 | POST | `/api/watchlists/:id/movies` | Elokuva omalle listalle `movie_id`:llä tai `tmdb_id`:llä (vaatii tokenin) | #5 |
 | DELETE | `/api/watchlists/:id/movies/:movieId` | Elokuva pois omalta listalta (vaatii tokenin) | #5 |
+| GET | `/api/watchlists/:id/shares` | Ryhmät, joihin oma lista on jaettu (vaatii tokenin) | #10 |
+| POST | `/api/watchlists/:id/shares` | Oman listan jako ryhmään (vaatii tokenin) | #10 |
+| DELETE | `/api/watchlists/:id/shares/:groupId` | Jaon poisto (vaatii tokenin) | #10 |
 | GET | `/api/groups` | Julkiset ryhmät (haku `q`, sivutus) | #13 |
 | GET | `/api/groups/mine` | Omat ryhmät ja oma rooli (vaatii tokenin) | #7 |
 | GET | `/api/groups/:id` | Ryhmä, oma rooli ja jäsenet (token valinnainen) | #7 |
@@ -43,6 +47,9 @@ Kehityksessä perusosoite on `VITE_API_URL` (oletus `http://localhost:3000`), tu
 | GET | `/api/groups/:id/requests` | Odottavat pyynnöt (ryhmän ylläpitäjä) | #13 |
 | POST | `/api/groups/:id/requests/:requestId/approve` | Pyynnön hyväksyntä (ryhmän ylläpitäjä) | #13 |
 | POST | `/api/groups/:id/requests/:requestId/reject` | Pyynnön hylkäys (ryhmän ylläpitäjä) | #13 |
+| GET | `/api/groups/:groupId/watchlists` | Ryhmään jaetut listat (token valinnainen) | #10 |
+| GET | `/api/groups/:groupId/watchlists/:id` | Jaettu lista elokuvineen (token valinnainen) | #10 |
+| POST | `/api/groups/:groupId/watchlists/:id/copy` | Jaetun listan kopio omaksi listaksi (vaatii tokenin) | #10 |
 
 ## GET /api/movies
 
@@ -269,8 +276,10 @@ päädy selaimeen. Ilman tokenia tai kun TMDB ei vastaa, reitit vastaavat `503` 
 | --- | --- | --- |
 | `GET /api/tmdb/search?q=<nimi tai osa>&page=1` | `200 { page, total_pages, total_results, items: [{ tmdb_id, local_id, title, original_title, overview, overview_language?, release_date, poster_path, tmdb_vote_average, tmdb_vote_count }] }` | `400` `q` puuttuu tai yli 100 merkkiä, `page` ei ole 1–500; `503` TMDB ei käytettävissä |
 | `GET /api/tmdb/movies/:tmdbId` | oma elokuva: `200 { tmdb_id, local_id }` (frontend siirtyy `/movies/:local_id`); muuten `200 { tmdb_id, local_id: null, title, original_title, overview, overview_language?, release_date, runtime_minutes, poster_path, backdrop_path, tmdb_vote_average, tmdb_vote_count, genres: [{ tmdb_id, name }] }` | `400`; `404` TMDB:ssä ei ole elokuvaa; `503` |
+| `GET /api/tmdb/trending` | `200 { items: [ … samat kentät kuin haussa, myös local_id ] }` (enintään 12) | `503` |
 
-- TMDB: `GET /search/movie` (`query`, `include_adult=false`, `language`, `page`) ja `GET /movie/{movie_id}` (`language`).
+- TMDB: `GET /search/movie` (`query`, `include_adult=false`, `language`, `page`), `GET /movie/{movie_id}` (`language`)
+  ja ajankohtaisiin `GET /discover/movie` (viimeiset 30 päivää, `popularity.desc`, `vote_count.gte=10`).
   Aikuissisältö jätetään aina pois.
 - Kieli: ensin `fi-FI`. Jos suomenkielistä kuvausta ei ole, käytetään `en-US`-kuvausta ja `overview_language: 'en'`.
 - `local_id` = `movies.id`, kun elokuva on jo omassa tietokannassa (`tmdb_id`-vastaavuus). `tmdb_id` ja `movies.id`
@@ -284,7 +293,7 @@ päädy selaimeen. Ilman tokenia tai kun TMDB ei vastaa, reitit vastaavat `503` 
 
 Toimija päätellään aina tokenista (`req.userId`). Rooli luetaan kyseisen ryhmän `group_members`-rivistä; rungon
 kentät kuten `role`, `user_id`, `created_by` tai `members` jätetään huomiotta. Jäsenyyttä muuttavat reitit lukitsevat
-ensin ryhmän rivin ja tarkistavat oikeuden samassa transaktiossa (ks. [ryhmat-kehittajalle.md](ryhmat-kehittajalle.md)).
+ensin ryhmän rivin ja tarkistavat oikeuden samassa transaktiossa (ks. [tietokanta.md](tietokanta.md), ryhmien säännöt ja lukitus).
 Säännöt ylläpitäjästä ja tyhjästä ryhmästä hoitaa tietokanta (migraatio 003).
 
 **Ryhmä** (`group`): `{ id, name, description, visibility, created_at, member_count }`.
@@ -302,8 +311,8 @@ Säännöt ylläpitäjästä ja tyhjästä ryhmästä hoitaa tietokanta (migraat
 | `POST /api/groups/:id/members` `{ nickname }` | `201 { member }` (`member`-rooli) | `403` ei ylläpitäjä; `404` + `fields.nickname` käyttäjää ei löydy; `409` + `fields.nickname` jo jäsen; `400` tyhjä |
 | `DELETE /api/groups/:id/members/:userId` | `204` | `403` ei ylläpitäjä tai kohde on ylläpitäjä; `400` itsensä poisto (käytä eroamista); `404` ei jäsen |
 
-- **Yksityiseen ryhmään** ei voi liittyä suoraan. Ensimmäisessä versiossa ylläpitäjä lisää jäsenen **tarkalla nimimerkillä**
-  (kirjainkoko ei ratkaise, osittainen nimi ei kelpaa). Kutsut ja liittymispyynnöt (Q-02, FR-13) ovat jatkotyötä.
+- **Yksityiseen ryhmään** ei voi liittyä suoraan. Ylläpitäjä lisää jäsenen **tarkalla nimimerkillä** (kirjainkoko ei
+  ratkaise, osittainen nimi ei kelpaa) tai hyväksyy liittymispyynnön (alla). Kutsulinkkejä ei ole.
   Ulkopuoliselle yksityinen ryhmä on `404`, jotta sen olemassaolo ei paljastu.
 - **Eroaminen:** kun viimeinen ylläpitäjä eroaa, pisimpään ollut jäsen (`joined_at`, tasatilanteessa pienempi
   `user_id`) nousee ylläpitäjäksi; kun viimeinen jäsen eroaa, ryhmä poistetaan.
@@ -336,6 +345,24 @@ yksityiselle ryhmälle → `409` + `fields.name`.
 - **Rajaus:** `POST /:id/requests` tunnistaa ryhmän id:llä. Joku, joka arvaa yksityisen ryhmän id:n, voi lähettää
   pyynnön tuntematta nimeä; ryhmän sisältö ei silti näy, ja ylläpitäjä päättää. Kutsulinkit/-koodit eivät kuulu #13:een.
 
+## Jaetut listat (#10, migraatiot 005 ja 006)
+
+Oman toivelistan voi jakaa ryhmään, jonka jäsen on. Ryhmässä näkyy aina listan nykyinen versio, ei kopio.
+
+| Pyyntö | Onnistuu | Virheet |
+| --- | --- | --- |
+| `GET /api/watchlists/:id/shares` | `200 { shares: [{ id, name, visibility, shared_at }] }` (ryhmät) | `404` ei omaa listaa |
+| `POST /api/watchlists/:id/shares` `{ group_id }` | `201 { share: { watchlist_id, group_id, shared_at } }` | `404` listaa tai ryhmää ei ole (myös yksityinen ryhmä, jos ei jäsen); `403` julkinen ryhmä, mutta ei jäsen; `409` jo jaettu tähän ryhmään |
+| `DELETE /api/watchlists/:id/shares/:groupId` | `204` | `404` jakoa ei ole |
+| `GET /api/groups/:groupId/watchlists` | `200 { watchlists: [{ id, name, shared_at, owner: { id, nickname }, movie_count }] }` | `404` ryhmää ei voi avata |
+| `GET /api/groups/:groupId/watchlists/:id` | `200 { watchlist: { …, movies: [...] } }` | `404` |
+| `POST /api/groups/:groupId/watchlists/:id/copy` | `201 { watchlist }` (nimen perään " (kopio)") | `401`; `404`; `409` samanniminen oma lista on jo olemassa |
+
+- Ryhmän listat näkee sama joukko kuin ryhmän itse: julkisen ryhmän kuka tahansa, yksityisen vain jäsen.
+- Jaettu lista näkyy vain niin kauan kuin omistaja on ryhmän jäsen. Kun omistaja eroaa, jako poistetaan
+  (trigger `group_members_remove_shares`, migraatio 006).
+- Kopio on itsenäinen oma lista: se ei muutu, vaikka alkuperäinen muuttuu tai poistetaan.
+
 ## Virheet
 
 ```json
@@ -364,10 +391,5 @@ Lomakkeiden virheissä mukana on `fields`, jonka tekstit näytetään kentän vi
 
 ## Testit
 
-`api`-kansiossa `npm test` ajaa integraatiotestit: `auth.test.js`, `reviews.test.js`, `account.test.js`,
-`watchlists.test.js` (toivelistat ja oikeudet), `tmdb-search.test.js` (TMDB-haku, elokuvasivu ja lisäys listalle
-paikallista TMDB-mockia vasten, myös rinnakkaiset lisäykset), `groups.test.js` (ryhmät API:n kautta, myös rinnakkaiset eroamiset), `group-requests.test.js`
-(yksityisen ryhmän haku ja liittymispyynnöt, myös rinnakkainen hyväksyntä ja lisäys) ja `concurrency.test.js`
-(kaksi tietokantayhteyttä: ryhmätriggerit ja tilin poisto vs. kirjoitus).
-Ne tarvitsevat erillisen, migroidun PostgreSQL-testitietokannan (`DB_*`-muuttujat, migraatiot 001–005).
-**Älä aja testejä Azuren `cinema_db`:hen.** Testidata poistetaan lopuksi.
+API:n integraatiotestit ja niiden ajaminen: [testaus.md](../kehitys/testaus.md).
+**Älä aja testejä Azuren `cinema_db`:hen.**

@@ -15,7 +15,7 @@
 
 Vastuualueet perustuvat tähänastiseen työhön, ja tiimi voi tarkentaa niitä.
 
-**Liittyvät dokumentit:** [ERD](erd.md) · [Arkkitehtuuri](architecture.md) · [Tietokanta ja migraatiot](tietokanta.md) · [API](api.md) · [Toteutuksen katselmointi](implementation-review.md) · [Viikon 2 esittely](demo-week2.md)
+**Liittyvät dokumentit:** [Tietokanta (ERD)](../tekninen/tietokanta.md) · [Arkkitehtuuri](../tekninen/arkkitehtuuri.md) · [Migraatiot](../tekninen/migraatiot.md) · [API](../tekninen/api.md) · [Päätökset](paatokset.md) · [Testaus ja demo](../kehitys/testaus.md)
 
 ## 1. Tausta ja tavoite
 
@@ -53,7 +53,7 @@ Sivuston laajuista ylläpitäjäroolia ei ole ensimmäisessä versiossa.
 
 ## 4. Toiminnalliset vaatimukset
 
-Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmäisen käyttökelpoisen version kannalta välttämätöntä, **Should** tärkeää mutta lykättävissä olevaa ja **Could** mahdollista lisäominaisuutta. Sarake *Tila 9.11.* kuvaa toteutuksen tilannetta; tarkemmin: [implementation-review.md](implementation-review.md).
+Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmäisen käyttökelpoisen version kannalta välttämätöntä, **Should** tärkeää mutta lykättävissä olevaa ja **Could** mahdollista lisäominaisuutta. Sarake *Tila 9.11.* kuvaa toteutuksen tilannetta; tiimin tekemät tarkennukset: [paatokset.md](paatokset.md).
 
 | ID | Issue | Vaatimus | Prioriteetti | Tila 9.11. |
 | --- | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ Numeeriset rajat ovat **tavoitteita**, jotka sovitaan asiakkaan kanssa ja testat
 
 ## 6. Tiedot ja tietomalli
 
-Toteutettu PostgreSQL-tietomalli (migraatiot `api/db/migrations/`) on kuvattu tarkemmin [ERD:ssä](erd.md).
+Toteutettu PostgreSQL-tietomalli (migraatiot `api/db/migrations/`) on kuvattu tarkemmin [tietokanta.md:ssä](../tekninen/tietokanta.md).
 
 - **Käyttäjä:** tunniste, sähköposti ja nimimerkki (kumpikin yksilöllinen kirjainkoosta riippumatta) sekä salasanatiiviste. Sivuston laajuista roolia ei ole; rooli on vain ryhmän jäsenyydessä.
 - **Elokuva:** oma tunniste, TMDB-tunniste sekä TMDB:stä tallennetut tiedot: nimi, alkuperäinen nimi, kuvaus, julkaisupäivä, kesto, julisteen polku ja TMDB-keskiarvo (0–10).

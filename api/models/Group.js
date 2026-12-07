@@ -6,7 +6,7 @@ import { pool } from './db.js'
 //     member (joined_at, then user_id) becomes admin; an empty group is deleted
 //     (trigger group_members_keep_admin).
 // Every membership change below runs in one transaction that FIRST locks the group row
-// (lock order groups -> users -> group_members, see docs/ryhmat-kehittajalle.md) and then
+// (lock order groups -> users -> group_members, see docs/tekninen/tietokanta.md) and then
 // checks the caller's role inside the same transaction.
 
 const GROUP_COLUMNS = `
