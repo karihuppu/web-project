@@ -9,6 +9,7 @@ import {
   updateNickname,
   deleteUserAccount,
 } from '../models/User.js'
+import { httpError } from '../middleware/validation.js'
 
 // Same rules as the frontend (src/auth/AuthPages.jsx), so messages match.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -20,18 +21,9 @@ const PASSWORD_MAX_BYTES = 72 // bcrypt ignores everything after 72 bytes
 // Used when the email is unknown, so a failed login takes the same time either way.
 const DUMMY_HASH = bcrypt.hashSync('timing-protection-only', BCRYPT_COST)
 
-const validationError = (fields) => {
-  const error = new Error('Tarkista syöttämäsi tiedot.')
-  error.status = 400
-  error.fields = fields
-  return error
-}
-
-const invalidCredentials = () => {
-  const error = new Error('Väärä sähköposti tai salasana.')
-  error.status = 401
-  return error
-}
+const validationError = (fields) => httpError(400, 'Tarkista syöttämäsi tiedot.', fields)
+const invalidCredentials = () => httpError(401, 'Väärä sähköposti tai salasana.')
+const signedOut = () => httpError(401, 'Kirjaudu sisään jatkaaksesi.')
 
 const text = (value) => (typeof value === 'string' ? value : '')
 
@@ -40,6 +32,11 @@ const normalizeEmail = (value) => text(value).trim().toLowerCase()
 const checkEmail = (email, fields) => {
   if (!email) fields.email = 'Syötä sähköpostiosoite.'
   else if (email.length > 254 || !EMAIL.test(email)) fields.email = 'Sähköpostiosoite ei ole kelvollinen.'
+}
+
+const checkNickname = (nickname, fields) => {
+  if (nickname.length < NICKNAME_MIN) fields.nickname = 'Nimimerkissä pitää olla vähintään 3 merkkiä.'
+  else if (nickname.length > NICKNAME_MAX) fields.nickname = 'Nimimerkki saa olla enintään 20 merkkiä.'
 }
 
 const signToken = (userId) =>
@@ -65,8 +62,7 @@ const register = async (req, res, next) => {
 
     const fields = {}
     checkEmail(email, fields)
-    if (nickname.length < NICKNAME_MIN) fields.nickname = 'Nimimerkissä pitää olla vähintään 3 merkkiä.'
-    else if (nickname.length > NICKNAME_MAX) fields.nickname = 'Nimimerkki saa olla enintään 20 merkkiä.'
+    checkNickname(nickname, fields)
     if (password.length < PASSWORD_MIN) fields.password = 'Salasanassa pitää olla vähintään 8 merkkiä.'
     else if (Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES) fields.password = 'Salasana on liian pitkä.'
     if (Object.keys(fields).length) throw validationError(fields)
@@ -105,12 +101,6 @@ const login = async (req, res, next) => {
   }
 }
 
-const signedOut = () => {
-  const error = new Error('Kirjaudu sisään jatkaaksesi.')
-  error.status = 401
-  return error
-}
-
 // GET /api/auth/me (Authorization: Bearer <token>) -> 200 { user }
 const me = async (req, res, next) => {
   try {
@@ -129,14 +119,9 @@ const me = async (req, res, next) => {
 const updateMe = async (req, res, next) => {
   try {
     const { nickname } = req.body ?? {}
+    if (typeof nickname !== 'string') throw validationError({ nickname: 'Syötä nimimerkki.' })
     const fields = {}
-    if (typeof nickname !== 'string') {
-      fields.nickname = 'Syötä nimimerkki.'
-    } else {
-      const trimmed = nickname.trim()
-      if (trimmed.length < NICKNAME_MIN) fields.nickname = 'Nimimerkissä pitää olla vähintään 3 merkkiä.'
-      else if (trimmed.length > NICKNAME_MAX) fields.nickname = 'Nimimerkki saa olla enintään 20 merkkiä.'
-    }
+    checkNickname(nickname.trim(), fields)
     if (Object.keys(fields).length) throw validationError(fields)
 
     const user = await updateNickname(req.userId, nickname.trim())
@@ -160,19 +145,13 @@ const deleteMe = async (req, res, next) => {
     const hash = await findPasswordHashById(req.userId)
     if (!hash) throw signedOut()
     if (!(await passwordMatches(password, hash))) {
-      const error = new Error('Salasana on väärä. Tiliä ei poistettu.')
-      error.status = 403
-      error.fields = { password: 'Salasana on väärä.' }
-      throw error
+      throw httpError(403, 'Salasana on väärä. Tiliä ei poistettu.', { password: 'Salasana on väärä.' })
     }
 
     const result = await deleteUserAccount(req.userId, hash)
     if (result === 'not_found') throw signedOut()
-    if (result === 'changed') {
-      const error = new Error('Tilin tiedot muuttuivat. Yritä uudelleen.')
-      error.status = 409
-      throw error
-    }
+    // The password was changed between the bcrypt check and the transaction: nothing was deleted.
+    if (result === 'changed') throw httpError(409, 'Tilin tiedot muuttuivat. Yritä uudelleen.')
     res.status(204).end()
   } catch (error) {
     next(error)

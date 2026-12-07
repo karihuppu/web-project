@@ -62,17 +62,16 @@ export async function remove(id, userId) {
   return rowCount > 0;
 }
 
-
+// Returns the new watchlist_movies row, or null when the list is not the user's.
+// A movie that is already on the list -> 23505 (409 in the controller).
 export async function addMovie(id, userId, movieId) {
-  const list = await findOwned(id, userId);
-  if (!list) return null;
+  if (!(await findOwned(id, userId))) return null;
   const { rows } = await pool.query(
     `INSERT INTO watchlist_movies (watchlist_id, movie_id) VALUES ($1, $2) RETURNING *`,
     [id, movieId]
   );
   return rows[0];
 }
-
 
 // The movie is already in our database: movies.id for this TMDB id, or null.
 export async function localMovieId(tmdbId) {
@@ -131,6 +130,7 @@ export async function addTmdbMovie(id, userId, tmdbId, movie) {
           [movieId, movie.genres.map((g) => g.tmdb_id)]
         );
       } else {
+        // A parallel request imported the same movie first; its row is visible after its commit.
         movieId = (await client.query(`SELECT id FROM movies WHERE tmdb_id = $1`, [tmdbId])).rows[0].id;
       }
     }
@@ -152,10 +152,7 @@ export async function addTmdbMovie(id, userId, tmdbId, movie) {
 }
 
 export async function removeMovie(id, userId, movieId) {
-  const list = await findOwned(id, userId);
-  if (!list) {
-    return false;
-  }
+  if (!(await findOwned(id, userId))) return false;
   const { rowCount } = await pool.query(
     `DELETE FROM watchlist_movies WHERE watchlist_id = $1 AND movie_id = $2`,
     [id, movieId]

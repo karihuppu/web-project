@@ -8,8 +8,7 @@
 //     same movie does not call TMDB every time.
 import process from 'node:process'
 import { createTmdbClient, TmdbError } from './tmdbClient.js'
-import { VALID_POSTER_PATH } from './movieDetailsSync.js'
-import { voteAverage, voteCount } from './tmdbValues.js'
+import { VALID_POSTER_PATH, voteAverage, voteCount } from './tmdbValues.js'
 
 const CACHE_TTL_MS = 10 * 60 * 1000
 const CACHE_MAX = 500
@@ -113,7 +112,7 @@ export const searchMovies = (query, page) =>
     }
   })
 
-//Kuukauden elokuvat etusivulle
+// Front page: the most popular movies released during the last 30 days (top 12).
 export const trendingMovies = () =>
   cached('trending', async () => {
     const tmdb = getClient()

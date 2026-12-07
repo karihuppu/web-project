@@ -8,6 +8,9 @@ import { pool } from './db.js'
 // Every membership change below runs in one transaction that FIRST locks the group row
 // (lock order groups -> users -> group_members, see docs/tekninen/tietokanta.md) and then
 // checks the caller's role inside the same transaction.
+//
+// Functions return { status, ... }. A private group of which the caller is not a member is
+// 'not_found', so outsiders cannot tell whether it exists.
 
 const GROUP_COLUMNS = `
   g.id,
@@ -19,7 +22,7 @@ const GROUP_COLUMNS = `
 
 const escapeLike = (value) => value.replace(/[\\%_]/g, (char) => `\\${char}`)
 
-// Runs fn(client, group) with the group row locked. Returns { notFound: true } if it does not exist.
+// Runs fn(client, group) with the group row locked. Returns { status: 'not_found' } if it does not exist.
 const withGroupLock = async (groupId, fn) => {
   const client = await pool.connect()
   try {
@@ -31,7 +34,7 @@ const withGroupLock = async (groupId, fn) => {
     )
     if (locked.rowCount === 0) {
       await client.query('ROLLBACK')
-      return { notFound: true }
+      return { status: 'not_found' }
     }
     const result = await fn(client, locked.rows[0])
     await client.query('COMMIT')
@@ -50,6 +53,13 @@ const roleOf = async (client, groupId, userId) => {
     [groupId, userId],
   )
   return result.rows[0]?.role ?? null
+}
+
+// null when the caller is an admin of the group, otherwise the status to return.
+const adminCheck = (role, visibility) => {
+  if (role === 'admin') return null
+  if (!role && visibility !== 'public') return 'not_found'
+  return 'forbidden'
 }
 
 // One INSERT; the trigger adds the creator as admin in the same statement.
@@ -113,37 +123,34 @@ const listPublicGroups = async ({ search, limit, offset }) => {
   return result.rows
 }
 
-// Returns 'not_found' | 'private' | 'already' | 'joined'.
-const joinGroup = async (groupId, userId) => {
-  const result = await withGroupLock(groupId, async (client, group) => {
-    if (await roleOf(client, groupId, userId)) return 'already'
-    if (group.visibility !== 'public') return 'private'
+// status: 'not_found' | 'private' | 'already' | 'joined'
+const joinGroup = (groupId, userId) =>
+  withGroupLock(groupId, async (client, group) => {
+    if (await roleOf(client, groupId, userId)) return { status: 'already' }
+    if (group.visibility !== 'public') return { status: 'private' }
     // role defaults to 'member'; the client can never choose it.
     await client.query('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)', [groupId, userId])
-    return 'joined'
+    return { status: 'joined' }
   })
-  return result.notFound ? 'not_found' : result
-}
 
-// Removes only the caller's own membership. Returns 'not_found' | 'not_member' | 'left'.
-const leaveGroup = async (groupId, userId) => {
-  const result = await withGroupLock(groupId, async (client) => {
+// Removes only the caller's own membership. The triggers pick a new admin, delete an empty group
+// and remove the caller's list shares (migrations 003 and 006).
+// status: 'not_found' | 'not_member' | 'left'
+const leaveGroup = (groupId, userId) =>
+  withGroupLock(groupId, async (client) => {
     const deleted = await client.query(
       'DELETE FROM group_members WHERE group_id = $1 AND user_id = $2',
       [groupId, userId],
     )
-    return deleted.rowCount > 0 ? 'left' : 'not_member'
+    return { status: deleted.rowCount > 0 ? 'left' : 'not_member' }
   })
-  return result.notFound ? 'not_found' : result
-}
 
 // Admin adds an existing user by exact nickname (case-insensitive, like the unique index).
-// Returns { status: 'not_found' | 'hidden' | 'forbidden' | 'user_not_found' | 'already_member' | 'added', member? }.
-const addMemberByNickname = async (groupId, adminId, nickname) => {
-  const result = await withGroupLock(groupId, async (client, group) => {
-    const role = await roleOf(client, groupId, adminId)
-    if (!role) return { status: group.visibility === 'public' ? 'forbidden' : 'hidden' }
-    if (role !== 'admin') return { status: 'forbidden' }
+// status: 'not_found' | 'forbidden' | 'user_not_found' | 'already_member' | 'added' (+ member)
+const addMemberByNickname = (groupId, adminId, nickname) =>
+  withGroupLock(groupId, async (client, group) => {
+    const denied = adminCheck(await roleOf(client, groupId, adminId), group.visibility)
+    if (denied) return { status: denied }
 
     const found = await client.query('SELECT id, nickname FROM users WHERE lower(nickname) = lower($1)', [nickname])
     if (found.rowCount === 0) return { status: 'user_not_found' }
@@ -158,27 +165,22 @@ const addMemberByNickname = async (groupId, adminId, nickname) => {
     if (inserted.rowCount === 0) return { status: 'already_member' }
     return { status: 'added', member: { id: user.id, nickname: user.nickname, ...inserted.rows[0] } }
   })
-  return result.notFound ? { status: 'not_found' } : result
-}
 
-// Admin removes an ordinary member. Returns
-// 'not_found' | 'hidden' | 'forbidden' | 'self' | 'not_member' | 'target_admin' | 'removed'.
-const removeMember = async (groupId, adminId, targetId) => {
-  const result = await withGroupLock(groupId, async (client, group) => {
-    const role = await roleOf(client, groupId, adminId)
-    if (!role) return group.visibility === 'public' ? 'forbidden' : 'hidden'
-    if (role !== 'admin') return 'forbidden'
-    if (targetId === adminId) return 'self'
+// Admin removes an ordinary member.
+// status: 'not_found' | 'forbidden' | 'self' | 'not_member' | 'target_admin' | 'removed'
+const removeMember = (groupId, adminId, targetId) =>
+  withGroupLock(groupId, async (client, group) => {
+    const denied = adminCheck(await roleOf(client, groupId, adminId), group.visibility)
+    if (denied) return { status: denied }
+    if (targetId === adminId) return { status: 'self' }
 
     const targetRole = await roleOf(client, groupId, targetId)
-    if (!targetRole) return 'not_member'
-    if (targetRole === 'admin') return 'target_admin'
+    if (!targetRole) return { status: 'not_member' }
+    if (targetRole === 'admin') return { status: 'target_admin' }
 
     await client.query('DELETE FROM group_members WHERE group_id = $1 AND user_id = $2', [groupId, targetId])
-    return 'removed'
+    return { status: 'removed' }
   })
-  return result.notFound ? 'not_found' : result
-}
 
 // ---------- Private groups: search by full name and join requests (migration 004) ----------
 
@@ -204,10 +206,10 @@ const findPrivateGroupByName = async (name, userId) => {
 
 const OWN_REQUEST = 'id, status, created_at, decided_at'
 
-// Returns { status: 'not_found' | 'public' | 'member' | 'existing' | 'created', request? }.
+// status: 'not_found' | 'public' | 'member' | 'existing' | 'created' (+ request)
 // A second request while one is pending returns that pending request.
-const createJoinRequest = async (groupId, userId) => {
-  const result = await withGroupLock(groupId, async (client, group) => {
+const createJoinRequest = (groupId, userId) =>
+  withGroupLock(groupId, async (client, group) => {
     if (group.visibility !== 'private') return { status: 'public' }
     if (await roleOf(client, groupId, userId)) return { status: 'member' }
 
@@ -225,15 +227,14 @@ const createJoinRequest = async (groupId, userId) => {
     )
     return { status: 'created', request: inserted.rows[0] }
   })
-  return result.notFound ? { status: 'not_found' } : result
-}
 
-// Admin view of pending requests. Returns { status: 'not_found' | 'hidden' | 'forbidden' | 'ok', items? }.
+// Admin view of pending requests (read only, no lock needed).
+// status: 'not_found' | 'forbidden' | 'ok' (+ items)
 const listPendingRequests = async (groupId, adminId) => {
   const group = await findGroup(groupId, adminId)
   if (!group) return { status: 'not_found' }
-  if (!group.my_role) return { status: group.visibility === 'public' ? 'forbidden' : 'hidden' }
-  if (group.my_role !== 'admin') return { status: 'forbidden' }
+  const denied = adminCheck(group.my_role, group.visibility)
+  if (denied) return { status: denied }
   const result = await pool.query(
     `SELECT r.id, r.created_at, json_build_object('id', u.id, 'nickname', u.nickname) AS user
      FROM group_join_requests r
@@ -248,13 +249,11 @@ const listPendingRequests = async (groupId, adminId) => {
 // Admin approves or rejects one pending request. Approval creates the membership (role member)
 // and closes the request in the same transaction; the group row is locked first, so a parallel
 // "add by nickname" for the same user waits and then sees the membership (one row only).
-// Returns { status: 'not_found' | 'hidden' | 'forbidden' | 'request_not_found' | 'already_decided'
-//           | 'approved' | 'rejected', member? }.
-const decideJoinRequest = async (groupId, adminId, requestId, approve) => {
-  const result = await withGroupLock(groupId, async (client, group) => {
-    const role = await roleOf(client, groupId, adminId)
-    if (!role) return { status: group.visibility === 'public' ? 'forbidden' : 'hidden' }
-    if (role !== 'admin') return { status: 'forbidden' }
+// status: 'not_found' | 'forbidden' | 'request_not_found' | 'already_decided' | 'approved' (+ member) | 'rejected'
+const decideJoinRequest = (groupId, adminId, requestId, approve) =>
+  withGroupLock(groupId, async (client, group) => {
+    const denied = adminCheck(await roleOf(client, groupId, adminId), group.visibility)
+    if (denied) return { status: denied }
 
     const request = await client.query(
       'SELECT user_id, status FROM group_join_requests WHERE id = $1 AND group_id = $2 FOR UPDATE',
@@ -285,8 +284,6 @@ const decideJoinRequest = async (groupId, adminId, requestId, approve) => {
     )
     return { status: 'approved', member: member.rows[0] }
   })
-  return result.notFound ? { status: 'not_found' } : result
-}
 
 export {
   findPrivateGroupByName,

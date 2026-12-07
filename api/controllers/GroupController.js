@@ -13,7 +13,7 @@ import {
   addMemberByNickname,
   removeMember,
 } from '../models/Group.js'
-import { parsePositiveInt, parsePagination, badRequest } from '../middleware/validation.js'
+import { httpError, parsePositiveInt, parsePagination, parseSearch } from '../middleware/validation.js'
 
 // The acting user is always req.userId from the verified JWT. Roles are read from
 // group_members of that group, never from the request body (fields like role or user_id are ignored).
@@ -23,14 +23,14 @@ const NAME_MAX = 100
 const DESCRIPTION_MAX = 1000
 const VISIBILITIES = ['public', 'private']
 
-const httpError = (status, message, fields) =>
-  Object.assign(new Error(message), { status, ...(fields ? { fields } : {}) })
-
 // A private group is "not found" for outsiders, so its existence is not revealed.
 const groupNotFound = () => httpError(404, 'Ryhmää ei löytynyt.')
 const signedOut = () => httpError(401, 'Kirjaudu sisään jatkaaksesi.')
 const onlyAdmin = () => httpError(403, 'Vain ryhmän ylläpitäjä voi tehdä tämän.')
+const userNotFound = () =>
+  httpError(404, 'Käyttäjää ei löytynyt.', { nickname: 'Käyttäjää ei löytynyt tällä nimimerkillä.' })
 
+// Characters like PostgreSQL char_length counts them (code points, not UTF-16 units).
 const length = (text) => [...text].length
 
 const parseGroupBody = (body) => {
@@ -92,12 +92,7 @@ const mine = async (req, res, next) => {
 // GET /api/groups?q=&limit=&offset= -> public groups only (no login needed)
 const listPublic = async (req, res, next) => {
   try {
-    let search = null
-    if (req.query.q !== undefined) {
-      if (typeof req.query.q !== 'string') throw badRequest('q must be a string')
-      search = req.query.q.trim() || null
-      if (search && search.length > 100) throw badRequest('q is too long')
-    }
+    const search = parseSearch(req.query.q)
     const { limit, offset } = parsePagination(req.query)
     res.status(200).json({ items: await listPublicGroups({ search, limit, offset }), limit, offset })
   } catch (error) {
@@ -121,9 +116,9 @@ const show = async (req, res, next) => {
 const join = async (req, res, next) => {
   try {
     const groupId = parsePositiveInt(req.params.id, 'id')
-    const result = await joinGroup(groupId, req.userId)
-    if (result === 'not_found' || result === 'private') throw groupNotFound()
-    res.status(result === 'joined' ? 201 : 200).json(await groupView(groupId, req.userId))
+    const { status } = await joinGroup(groupId, req.userId)
+    if (status === 'not_found' || status === 'private') throw groupNotFound()
+    res.status(status === 'joined' ? 201 : 200).json(await groupView(groupId, req.userId))
   } catch (error) {
     if (error.code === '23503') return next(signedOut())
     next(error)
@@ -134,9 +129,9 @@ const join = async (req, res, next) => {
 const leave = async (req, res, next) => {
   try {
     const groupId = parsePositiveInt(req.params.id, 'id')
-    const result = await leaveGroup(groupId, req.userId)
-    if (result === 'not_found') throw groupNotFound()
-    if (result === 'not_member') throw httpError(404, 'Et ole tämän ryhmän jäsen.')
+    const { status } = await leaveGroup(groupId, req.userId)
+    if (status === 'not_found') throw groupNotFound()
+    if (status === 'not_member') throw httpError(404, 'Et ole tämän ryhmän jäsen.')
     res.status(204).end()
   } catch (error) {
     next(error)
@@ -154,12 +149,11 @@ const addMember = async (req, res, next) => {
     const result = await addMemberByNickname(groupId, req.userId, nickname)
     switch (result.status) {
       case 'not_found':
-      case 'hidden':
         throw groupNotFound()
       case 'forbidden':
         throw onlyAdmin()
       case 'user_not_found':
-        throw httpError(404, 'Käyttäjää ei löytynyt.', { nickname: 'Käyttäjää ei löytynyt tällä nimimerkillä.' })
+        throw userNotFound()
       case 'already_member':
         throw httpError(409, 'Käyttäjä on jo ryhmän jäsen.', { nickname: 'Käyttäjä on jo ryhmän jäsen.' })
       default:
@@ -167,8 +161,7 @@ const addMember = async (req, res, next) => {
     }
   } catch (error) {
     if (error.code === '23503' && error.constraint === 'group_members_user_id_fkey') {
-      // The target account was deleted at the same moment.
-      return next(httpError(404, 'Käyttäjää ei löytynyt.', { nickname: 'Käyttäjää ei löytynyt tällä nimimerkillä.' }))
+      return next(userNotFound()) // the target account was deleted at the same moment
     }
     next(error)
   }
@@ -179,10 +172,9 @@ const kickMember = async (req, res, next) => {
   try {
     const groupId = parsePositiveInt(req.params.id, 'id')
     const targetId = parsePositiveInt(req.params.userId, 'userId')
-    const result = await removeMember(groupId, req.userId, targetId)
-    switch (result) {
+    const { status } = await removeMember(groupId, req.userId, targetId)
+    switch (status) {
       case 'not_found':
-      case 'hidden':
         throw groupNotFound()
       case 'forbidden':
         throw onlyAdmin()
@@ -241,7 +233,7 @@ const listRequests = async (req, res, next) => {
   try {
     const groupId = parsePositiveInt(req.params.id, 'id')
     const result = await listPendingRequests(groupId, req.userId)
-    if (result.status === 'not_found' || result.status === 'hidden') throw groupNotFound()
+    if (result.status === 'not_found') throw groupNotFound()
     if (result.status === 'forbidden') throw onlyAdmin()
     res.status(200).json({ items: result.items })
   } catch (error) {
@@ -257,7 +249,6 @@ const decide = (approve) => async (req, res, next) => {
     const result = await decideJoinRequest(groupId, req.userId, requestId, approve)
     switch (result.status) {
       case 'not_found':
-      case 'hidden':
         throw groupNotFound()
       case 'forbidden':
         throw onlyAdmin()
