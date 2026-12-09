@@ -59,9 +59,9 @@ const deleteOwnReview = async (movieId, userId) => {
   return result.rowCount > 0
 }
 
-export async function listForGroup(groupId) {
+const listForGroup = async (groupId) => {
   const { rows } = await pool.query(
-    `SELECT reviews.rating, reviews.comment, reviews.created_at,
+    `SELECT reviews.id, reviews.rating, reviews.comment, reviews.created_at,
             users.nickname, movies.title
      FROM reviews
      JOIN users ON users.id = reviews.user_id

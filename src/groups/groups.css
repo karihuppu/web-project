@@ -45,3 +45,14 @@
 .group-actions { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 .group-confirm { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 .group-confirm p { flex-basis: 100%; margin: 0; }
+
+.group-review {
+  display: grid; gap: 0.3rem;
+  padding: 0.75rem 1rem; border: 1px solid #8885; border-radius: 8px;
+}
+.group-review__head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem;
+}
+.group-review__rating { color: #b45309; letter-spacing: 0.1em; }
+.group-review__comment { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.group-review .group-row__meta { margin: 0; }

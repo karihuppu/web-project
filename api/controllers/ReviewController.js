@@ -2,6 +2,7 @@ import { movieExists } from '../models/Movie.js'
 import { findOwnReview, createReview, updateOwnReview, deleteOwnReview, listForGroup } from '../models/Review.js'
 import { userExists } from '../models/User.js'
 import { httpError, parsePositiveInt } from '../middleware/validation.js'
+import { findGroup } from '../models/Group.js'
 
 // The author is ALWAYS req.userId from the verified JWT (requireAuth).
 // Fields such as user_id or author in the request body are ignored.
