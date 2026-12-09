@@ -1,5 +1,5 @@
 import { movieExists } from '../models/Movie.js'
-import { findOwnReview, createReview, updateOwnReview, deleteOwnReview } from '../models/Review.js'
+import { findOwnReview, createReview, updateOwnReview, deleteOwnReview, listForGroup } from '../models/Review.js'
 import { userExists } from '../models/User.js'
 import { httpError, parsePositiveInt } from '../middleware/validation.js'
 
@@ -109,4 +109,16 @@ const deleteMyReview = async (req, res, next) => {
   }
 }
 
-export { getMyReview, createMyReview, updateMyReview, deleteMyReview }
+// GET /api/groups/:id/reviews
+const groupReviews = async (req, res, next) => {
+  try {
+    const groupId = parsePositiveInt(req.params.id, 'id')
+    const group = await findGroup(groupId, req.userId)
+    if (!group || !group.my_role) throw httpError(404, 'Ryhmää ei löytynyt.')
+    res.status(200).json({ items: await listForGroup(groupId) })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export { getMyReview, createMyReview, updateMyReview, deleteMyReview, groupReviews }
