@@ -12,6 +12,7 @@ import {
   fetchJoinRequests,
   approveJoinRequest,
   rejectJoinRequest,
+  fetchGroupReviews,
 } from "./groupApi";
 import "./groups.css";
 
@@ -149,6 +150,36 @@ function JoinRequests({ groupId, version, onDecided, onUnauthorized }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// Reviews written by the group's members (members only; the server checks too).
+function GroupReviews({ groupId }) {
+  const [reviews, setReviews] = useState([]);
+
+  useEffect(() => {
+    fetchGroupReviews(groupId).then(setReviews).catch(() => {});
+  }, [groupId]);
+
+  return (
+    <section>
+      <h2>Jäsenten arvostelut</h2>
+      {reviews.length === 0 && <p className="group-empty">Ei arvosteluja vielä.</p>}
+      <ul className="group-list">
+        {reviews.map((r) => (
+          <li className="group-review" key={r.id}>
+            <div className="group-review__head">
+              <span className="group-row__name">{r.title}</span>
+              <span className="group-review__rating">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>
+            </div>
+            {r.comment && <p className="group-review__comment">{r.comment}</p>}
+            <p className="group-row__meta">
+              {r.nickname} · {new Date(r.created_at).toLocaleDateString("fi-FI")}
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -315,6 +346,7 @@ export default function GroupPage({ groupId, navigate }) {
         <JoinRequests groupId={group.id} version={version} onDecided={reload} onUnauthorized={logout} />
       )}
       <SharedLists groupId={group.id} navigate={navigate} />
+      {myRole && <GroupReviews groupId={group.id} />}
 
       <section aria-labelledby="members-title">
         <h2 id="members-title">Jäsenet</h2>

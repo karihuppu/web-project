@@ -16,6 +16,7 @@ import {
 } from '../controllers/GroupController.js'
 import requireAuth from '../middleware/requireAuth.js'
 import optionalAuth from '../middleware/optionalAuth.js'
+import { groupReviews } from '../controllers/ReviewController.js'
 
 const router = Router()
 
@@ -30,7 +31,7 @@ router.post('/', requireAuth, create)
 router.post('/:id/join', requireAuth, join)
 router.delete('/:id/membership', requireAuth, leave)
 router.post('/:id/requests', requireAuth, requestToJoin)
-
+router.get('/:id/reviews', requireAuth, groupReviews) 
 // Group admin (role checked in the database transaction)
 router.post('/:id/members', requireAuth, addMember)
 router.delete('/:id/members/:userId', requireAuth, kickMember)

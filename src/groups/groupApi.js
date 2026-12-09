@@ -72,3 +72,6 @@ export const fetchGroupWatchlist = (groupId, listId) =>
   send({ method: "GET", url: `/api/groups/${groupId}/watchlists/${listId}` }).then((d) => d.watchlist);
 export const copyGroupWatchlist = (groupId, listId) =>
   send({ method: "POST", url: `/api/groups/${groupId}/watchlists/${listId}/copy` }).then((d) => d.watchlist);
+
+export const fetchGroupReviews = (groupId) =>
+  send({ method: "GET", url: `/api/groups/${groupId}/reviews` }).then((d) => d.items);
