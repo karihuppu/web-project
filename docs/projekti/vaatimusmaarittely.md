@@ -1,7 +1,7 @@
 # Vaatimusmäärittely: Elokuvasivu
 
-**Versio:** 0.9
-**Päivämäärä:** 25.11.2026
+**Versio:** 1.0
+**Päivämäärä:** 15.12.2026
 **Laatija:** Ryhmä 13
 **Tila:** Elokuvapalvelu
 
@@ -35,7 +35,7 @@ Elokuvaharrastajien on usein vaikea löytää kiinnostavia elokuvia. Suosituksia
 | --- | --- | --- |
 | Vierailija (ei kirjautunut) | Löytää elokuvia ja lukea arvosteluja | Selata ja hakea elokuvia, avata elokuvan sivun, lukea arvosteluja |
 | Rekisteröitynyt käyttäjä | Arvioida elokuvia ja koota omia listoja | Vierailijan oikeudet + arvioida ja kommentoida, hallita omia toivelistoja, luoda ryhmiä ja liittyä niihin, muokata nimimerkkiä, poistaa oma tili |
-| Ryhmän ylläpitäjä | Hallinnoida ryhmää | Lisätä ja poistaa jäseniä sekä (FR-12:n myötä) poistaa ryhmän viestejä. Ryhmässä voi olla useita ylläpitäjiä. |
+| Ryhmän ylläpitäjä | Hallinnoida ryhmää | Lisätä ja poistaa jäseniä sekä poistaa ryhmän viestejä (viestien poistoa ei ole vielä toteutettu). Ryhmässä voi olla useita ylläpitäjiä. |
 
 Sivuston laajuista ylläpitäjäroolia ei ole ensimmäisessä versiossa.
 
@@ -53,24 +53,24 @@ Sivuston laajuista ylläpitäjäroolia ei ole ensimmäisessä versiossa.
 
 ## 4. Toiminnalliset vaatimukset
 
-Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmäisen käyttökelpoisen version kannalta välttämätöntä, **Should** tärkeää mutta lykättävissä olevaa ja **Could** mahdollista lisäominaisuutta. Sarake *Tila 9.11.* kuvaa toteutuksen tilannetta.
+Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmäisen käyttökelpoisen version kannalta välttämätöntä, **Should** tärkeää mutta lykättävissä olevaa ja **Could** mahdollista lisäominaisuutta. Sarake *Tila 15.12.* kuvaa toteutuksen tilannetta. *Toteutettu* tarkoittaa, että ominaisuus on `main`-haarassa ja julkaistu Azureen.
 
-| ID | Issue | Vaatimus | Prioriteetti | Tila 9.11. |
+| ID | Issue | Vaatimus | Prioriteetti | Tila 15.12. |
 | --- | --- | --- | --- | --- |
-| FR-01 | #1 | Käyttäjä voi hakea elokuvia | Must | Osittain: haku nimellä omasta tietokannasta, TMDB-haku puuttuu |
-| FR-02 | #2 | Etusivulla näkyy ajankohtaisia elokuvia (uusimmat sekä kuukauden suosituimmat TMDB:n mukaan) | Must | Osittain: uusimmat julkaisupäivän mukaan, suosituimmat puuttuvat |
-| FR-03 | #3 | Elokuvista näkee tiedot ja kuvat | Must | Toteutettu tietokannan elokuville (25.11.): julisteet ja puuttuvat kuvaukset haetaan TMDB:stä käsin ajettavalla komennolla; TMDB-attribuutio sivun alaosassa; uusien elokuvien tuonti ja TMDB-haku ovat erillisiä tehtäviä; Azure-tarkistus kesken |
-| FR-04 | #4 | Käyttäjä voi luoda ja poistaa tilin sekä muokata nimimerkkiä; käyttäjä voi kirjautua sisään ja ulos | Must | Toteutettu (23.11.): rekisteröinti, kirjautuminen, uloskirjautuminen, nimimerkin muutos ja tilin poisto salasanalla; testattu paikallisesti, Azure-tarkistus kesken |
-| FR-05 | #5 | Käyttäjä voi tehdä ja poistaa toivelistan sekä lisätä ja poistaa siinä elokuvia | Must | Toteutettu (25.11., PR #21, Lucas): omat listat, luonti ja poisto, elokuvan lisäys elokuvan sivulta ja poisto listalta; Azure-tarkistus kesken |
-| FR-06 | #6 | Kirjautunut käyttäjä voi arvioida elokuvan (1–5 tähteä) ja lisätä kommentin ¹ | Must | Toteutettu kirjautuneille (16.11.): luonti, muokkaus ja poisto; valmis julkaisuun, Azure-tarkistus kesken |
-| FR-07 | #7 | Käyttäjä voi luoda julkisen tai yksityisen ryhmän sekä lisätä ja poistaa siinä henkilöitä | Must | Pääosin toteutettu (25.11.): luonti julkisena/yksityisenä, roolit ylläpitäjä/jäsen, ylläpitäjä lisää (nimimerkillä) ja poistaa jäseniä, eroaminen; roolien vaihto käsin puuttuu; Azure-tarkistus kesken |
-| FR-08 | #8 | Sivu toimii myös puhelimella | Must | Mukautuva ulkoasu tehty, mittaus puuttuu |
-| FR-09 | #9 | Käyttäjä voi hakea elokuvia genreittäin | Should | Toimii omalla datalla |
-| FR-10 | #10 | Käyttäjä voi jakaa toivelistan, jonka toinen käyttäjä voi tallentaa | Should | Ei aloitettu |
-| FR-11 | #11 | Käyttäjä näkee muiden ryhmän jäsenten arvostelut elokuvista | Should | Toteutettu (15.12.): ryhmän sivulla nykyisten jäsenten arvostelut, näkyvät vain jäsenille; testattu paikallisesti, julkaisu Azureen kesken |
-| FR-12 | #12 | Käyttäjät voivat viestitellä ryhmissä | Should | Toteutettu (15.12.): tekstiviestit ryhmän jäsenten kesken, uudet viestit haetaan noin 5 sekunnin välein; ylläpitäjä ei vielä voi poistaa viestejä; testattu paikallisesti, julkaisu Azureen kesken |
-| FR-13 | #13 | Käyttäjä voi hakea ryhmiä ja liittyä tai pyytää liittymistä niihin | Should | Toteutettu (25.11.): julkisten ryhmien haku ja suora liittyminen; yksityisen ryhmän haku koko nimellä ja liittymispyyntö, jonka ryhmän ylläpitäjä hyväksyy tai hylkää; kutsulinkit eivät kuulu tähän; Azure-tarkistus kesken |
-| FR-14 | #14 | Sivu näyttää, missä elokuvateattereissa elokuva pyörii | Could | Ei aloitettu |
+| FR-01 | #1 | Käyttäjä voi hakea elokuvia | Must | Toteutettu: haku nimellä omasta tietokannasta ja TMDB:stä |
+| FR-02 | #2 | Etusivulla näkyy ajankohtaisia elokuvia (uusimmat sekä kuukauden suosituimmat TMDB:n mukaan) | Must | Toteutettu: uusimmat omasta tietokannasta julkaisupäivän mukaan sekä TMDB:n suosituimmat viimeisten 30 päivän julkaisuista |
+| FR-03 | #3 | Elokuvista näkee tiedot ja kuvat | Must | Toteutettu: tiedot ja julisteet sekä oman tietokannan että TMDB:n elokuville; TMDB-attribuutio sivun alaosassa |
+| FR-04 | #4 | Käyttäjä voi luoda ja poistaa tilin sekä muokata nimimerkkiä; käyttäjä voi kirjautua sisään ja ulos | Must | Toteutettu: rekisteröinti, kirjautuminen, uloskirjautuminen, nimimerkin muutos ja tilin poisto salasanalla |
+| FR-05 | #5 | Käyttäjä voi tehdä ja poistaa toivelistan sekä lisätä ja poistaa siinä elokuvia | Must | Toteutettu: omat listat, luonti ja poisto, elokuvan lisäys elokuvan sivulta (myös TMDB:n elokuvat) ja poisto listalta |
+| FR-06 | #6 | Kirjautunut käyttäjä voi arvioida elokuvan (1–5 tähteä) ja lisätä kommentin ¹ | Must | Toteutettu kirjautuneille: arvion luonti, muokkaus ja poisto |
+| FR-07 | #7 | Käyttäjä voi luoda julkisen tai yksityisen ryhmän sekä lisätä ja poistaa siinä henkilöitä | Must | Toteutettu: luonti julkisena tai yksityisenä, roolit ylläpitäjä/jäsen, jäsenten lisäys nimimerkillä ja poisto, eroaminen. Roolia ei voi vaihtaa käsin |
+| FR-08 | #8 | Sivu toimii myös puhelimella | Must | Toteutettu: mukautuva ulkoasu. Ryhmän sivu on tarkistettu 375 px:n leveydellä; kaikkien sivujen mittaustuloksia ei ole kirjattu |
+| FR-09 | #9 | Käyttäjä voi hakea elokuvia genreittäin | Should | Toteutettu oman tietokannan elokuville |
+| FR-10 | #10 | Käyttäjä voi jakaa toivelistan, jonka toinen käyttäjä voi tallentaa | Should | Toteutettu: oman listan voi jakaa ryhmään, ja toinen käyttäjä voi tallentaa siitä oman kopion |
+| FR-11 | #11 | Käyttäjä näkee muiden ryhmän jäsenten arvostelut elokuvista | Should | Toteutettu: ryhmän sivulla nykyisten jäsenten arvostelut, näkyvät vain jäsenille |
+| FR-12 | #12 | Käyttäjät voivat viestitellä ryhmissä | Should | Toteutettu: tekstiviestit ryhmän jäsenten kesken, uudet viestit haetaan noin 5 sekunnin välein. Ylläpitäjä ei vielä voi poistaa viestejä |
+| FR-13 | #13 | Käyttäjä voi hakea ryhmiä ja liittyä tai pyytää liittymistä niihin | Should | Toteutettu: julkisten ryhmien haku ja suora liittyminen; yksityisen ryhmän haku koko nimellä ja liittymispyyntö, jonka ylläpitäjä hyväksyy tai hylkää |
+| FR-14 | #14 | Sivu näyttää, missä elokuvateattereissa elokuva pyörii | Could | Ei toteutettu |
 
 ¹ **FR-06 muutettu 9.11.2026.** Alkuperäinen muotoilu (myös issuessa #6) oli: "Ei kirjautunut käyttäjä voi arvioida elokuvia (1–5 tähteä) ja kirjautunut voi lisäksi lisätä kommentin." Se oli ristiriidassa lukujen 1, 2 ja 6 kanssa. Tiimi ehdottaa, että ensimmäisessä versiossa arvioi vain kirjautunut käyttäjä ja anonyymi arviointi lisätään tarvittaessa myöhemmin. Asia vahvistetaan asiakkaalta (Q-06).
 
@@ -133,16 +133,16 @@ Rajaus ja Must-prioriteetit hyväksytetään asiakkaalla. Niitä voidaan muuttaa
 
 Tämä on **tiimin alustava suunnitelma**, ei asiakkaan hyväksymä aikataulu. Ensin rakennetaan toimiva pohja (tietokanta, API, julkaisu), sitten kirjautuminen, jonka varaan kirjoittavat toiminnot tehdään.
 
-| Viikko | Tavoite ja näytettävä tulos | Tila 9.11. |
+| Viikko | Tavoite ja näytettävä tulos | Tila 15.12. |
 | --- | --- | --- |
-| 1 | Vaatimukset, backlog (GitHub-issuet), tietokantasuunnitelma ja Azure-ympäristö | Tehty; vaatimukset odottavat hyväksyntää |
-| 2 | Tietokanta migraatioineen, API ja käyttöliittymä: elokuvaluettelo, haku, genre-suodatus ja elokuvasivu arvosteluineen julkaistuna Azuressa. ERD ja arkkitehtuurikaavio. | Toteutettu; julkaistun version tarkistus kesken |
-| 3 | Rekisteröinti ja kirjautuminen (FR-04); arvostelun kirjoittaminen (FR-06) | – |
-| 4 | TMDB-integraatio palvelimella: haku, ajankohtaiset ja suositut elokuvat, julisteet (FR-01–FR-03) | – |
-| 5 | Toivelistat (FR-05); tilin ja nimimerkin hallinta | – |
-| 6 | Ryhmät ja jäsenten hallinta (FR-07), mobiilikäytön tarkistus, tärkeimpien käyttötapausten testit | – |
-| 7 | Should-vaatimukset aikataulun salliessa (FR-11, FR-13), viimeistely, dokumentit ja tuotantoversion vakauttaminen | – |
-| 8 | Loppuesitys ja toimivan julkaistun sovelluksen esittely | – |
+| 1 | Vaatimukset, backlog (GitHub-issuet), tietokantasuunnitelma ja Azure-ympäristö | Tehty; asiakkaan hyväksyntää ei ole kirjattu |
+| 2 | Tietokanta migraatioineen, API ja käyttöliittymä: elokuvaluettelo, haku, genre-suodatus ja elokuvasivu arvosteluineen julkaistuna Azuressa. ERD ja arkkitehtuurikaavio. | Tehty |
+| 3 | Rekisteröinti ja kirjautuminen (FR-04); arvostelun kirjoittaminen (FR-06) | Tehty |
+| 4 | TMDB-integraatio palvelimella: haku, ajankohtaiset ja suositut elokuvat, julisteet (FR-01–FR-03) | Tehty |
+| 5 | Toivelistat (FR-05); tilin ja nimimerkin hallinta | Tehty |
+| 6 | Ryhmät ja jäsenten hallinta (FR-07), mobiilikäytön tarkistus, tärkeimpien käyttötapausten testit | Tehty; kaikkien sivujen mobiilimittausta ei ole kirjattu |
+| 7 | Should-vaatimukset aikataulun salliessa (FR-11, FR-13), viimeistely, dokumentit ja tuotantoversion vakauttaminen | Tehty; lisäksi FR-10 ja FR-12 |
+| 8 | Loppuesitys ja toimivan julkaistun sovelluksen esittely | Sovellus julkaistu; loppuesitys 16.12. |
 
 **Huom.** Varhaisissa demoissa käytetään demodataa ja demokäyttäjiä (ilman toimivaa salasanaa). Oikeat käyttöoikeudet ja turvallisuusvaatimukset toteutetaan ennen todellisten käyttäjien käyttöönottoa.
 
@@ -170,7 +170,7 @@ Vaatimusta ei merkitä valmiiksi vain siksi, että se toimii kehittäjän omalla
 | Q-04 | Näytetäänkö vanhat ryhmäviestit ja kuinka kauan niitä säilytetään? | Tiimin ehdotus: jäsen näkee koko historian, ja viestit säilyvät, kunnes ryhmä poistetaan. Tilin poiston jälkeen viesti jää nimettömäksi; vahvistettava |
 | Q-05 | Voiko ryhmässä olla useita ylläpitäjiä? | Tiimin ehdotus: kyllä (tietokanta sallii); vahvistettava |
 | Q-06 | Saako ei-kirjautunut käyttäjä arvioida elokuvia (FR-06, issue #6)? | Tiimin ehdotus: ei ensimmäisessä versiossa; vahvistettava |
-| Q-07 | Mitä "kuukauden suosituin" tarkoittaa (FR-02)? | Tiimin ehdotus: TMDB:n suosio viimeisen kuukauden ajalta; vahvistettava |
+| Q-07 | Mitä "kuukauden suosituin" tarkoittaa (FR-02)? | Toteutettu tiimin ehdotuksena: viimeisten 30 päivän aikana julkaistut elokuvat TMDB:n suosion mukaan; vahvistettava |
 | Q-08 | Mitä ryhmälle tapahtuu, kun viimeinen ylläpitäjä lähtee? | Tiimin ehdotus: pisimpään ollut jäsen nousee ylläpitäjäksi, tyhjä ryhmä poistetaan; vahvistettava |
 | Q-09 | Mitä käyttäjän arvosteluille tapahtuu, kun hän poistaa tilinsä? | Tiimin ehdotus: arvosana säilyy, kommentti poistuu ("Poistettu käyttäjä"); vahvistettava |
 
@@ -202,3 +202,4 @@ Muutokset kirjataan dokumentin versiohistoriaan ja GitHubin backlogiin. Asiakas 
 | 0.7 | 25.11.2026 | FR-03: julisteet ja puuttuvat kuvaukset TMDB:stä olemassa oleville elokuville; TMDB-attribuutio |
 | 0.8 | 25.11.2026 | FR-05: toivelistat toteutettu (PR #21) |
 | 0.9 | 15.12.2026 | FR-11 (ryhmän jäsenten arvostelut) ja FR-12 (ryhmän keskustelu) toteutettu; Q-04: tiimin ehdotus kirjattu |
+| 1.0 | 15.12.2026 | Kaikkien vaatimusten ja viikkosuunnitelman tila päivitetty loppuesitystä varten; Q-07 päivitetty toteutuksen mukaiseksi |
