@@ -1,6 +1,6 @@
 # Vaatimusmäärittely: Elokuvasivu
 
-**Versio:** 0.8
+**Versio:** 0.9
 **Päivämäärä:** 25.11.2026
 **Laatija:** Ryhmä 13
 **Tila:** Elokuvapalvelu
@@ -67,8 +67,8 @@ Jokaisella vaatimuksella on yksilöllinen tunniste. **Must** tarkoittaa ensimmä
 | FR-08 | #8 | Sivu toimii myös puhelimella | Must | Mukautuva ulkoasu tehty, mittaus puuttuu |
 | FR-09 | #9 | Käyttäjä voi hakea elokuvia genreittäin | Should | Toimii omalla datalla |
 | FR-10 | #10 | Käyttäjä voi jakaa toivelistan, jonka toinen käyttäjä voi tallentaa | Should | Ei aloitettu |
-| FR-11 | #11 | Käyttäjä näkee muiden ryhmän jäsenten arvostelut elokuvista | Should | Ei aloitettu |
-| FR-12 | #12 | Käyttäjät voivat viestitellä ryhmissä | Should | Ei aloitettu |
+| FR-11 | #11 | Käyttäjä näkee muiden ryhmän jäsenten arvostelut elokuvista | Should | Toteutettu (15.12.): ryhmän sivulla nykyisten jäsenten arvostelut, näkyvät vain jäsenille; testattu paikallisesti, julkaisu Azureen kesken |
+| FR-12 | #12 | Käyttäjät voivat viestitellä ryhmissä | Should | Toteutettu (15.12.): tekstiviestit ryhmän jäsenten kesken, uudet viestit haetaan noin 5 sekunnin välein; ylläpitäjä ei vielä voi poistaa viestejä; testattu paikallisesti, julkaisu Azureen kesken |
 | FR-13 | #13 | Käyttäjä voi hakea ryhmiä ja liittyä tai pyytää liittymistä niihin | Should | Toteutettu (25.11.): julkisten ryhmien haku ja suora liittyminen; yksityisen ryhmän haku koko nimellä ja liittymispyyntö, jonka ryhmän ylläpitäjä hyväksyy tai hylkää; kutsulinkit eivät kuulu tähän; Azure-tarkistus kesken |
 | FR-14 | #14 | Sivu näyttää, missä elokuvateattereissa elokuva pyörii | Could | Ei aloitettu |
 
@@ -115,6 +115,7 @@ Toteutettu PostgreSQL-tietomalli (migraatiot `api/db/migrations/`) on kuvattu ta
 - **Toivelistan elokuva:** toivelista, elokuva ja lisäysaika.
 - **Ryhmä:** tunniste, nimi, kuvaus, näkyvyys (julkinen/yksityinen), luoja ja luontiaika.
 - **Ryhmän jäsenyys:** käyttäjä, ryhmä, rooli (ylläpitäjä/jäsen) ja liittymisaika. Ryhmän luojasta tulee automaattisesti ylläpitäjä.
+- **Ryhmän viesti:** tunniste, ryhmä, kirjoittaja, teksti (1–2 000 merkkiä) ja lähetysaika.
 
 Käyttäjällä voi olla useita arvosteluja, mutta samasta elokuvasta vain yksi.
 
@@ -166,7 +167,7 @@ Vaatimusta ei merkitä valmiiksi vain siksi, että se toimii kehittäjän omalla
 | Q-01 | Pitääkö ryhmällä olla oma toivelista? | Avoin |
 | Q-02 | Voiko ylläpitäjä lähettää käyttäjälle kutsun liittyä ryhmään? | Avoin (kutsulinkit/-koodit). Toteutettu: ylläpitäjä lisää jäsenen nimimerkillä tai hyväksyy liittymispyynnön (tiimin ehdotus, vahvistettava) |
 | Q-03 | Pitääkö jäsenen pystyä liittymään ryhmään ilman käyttäjätiliä? | Avoin; tiimin ehdotus: ei |
-| Q-04 | Näytetäänkö vanhat ryhmäviestit ja kuinka kauan niitä säilytetään? | Avoin |
+| Q-04 | Näytetäänkö vanhat ryhmäviestit ja kuinka kauan niitä säilytetään? | Tiimin ehdotus: jäsen näkee koko historian, ja viestit säilyvät, kunnes ryhmä poistetaan. Tilin poiston jälkeen viesti jää nimettömäksi; vahvistettava |
 | Q-05 | Voiko ryhmässä olla useita ylläpitäjiä? | Tiimin ehdotus: kyllä (tietokanta sallii); vahvistettava |
 | Q-06 | Saako ei-kirjautunut käyttäjä arvioida elokuvia (FR-06, issue #6)? | Tiimin ehdotus: ei ensimmäisessä versiossa; vahvistettava |
 | Q-07 | Mitä "kuukauden suosituin" tarkoittaa (FR-02)? | Tiimin ehdotus: TMDB:n suosio viimeisen kuukauden ajalta; vahvistettava |
@@ -200,3 +201,4 @@ Muutokset kirjataan dokumentin versiohistoriaan ja GitHubin backlogiin. Asiakas 
 | 0.6 | 25.11.2026 | FR-13: yksityisen ryhmän haku koko nimellä ja liittymispyynnöt (hyväksyntä/hylkäys) toteutettu; Q-02 päivitetty |
 | 0.7 | 25.11.2026 | FR-03: julisteet ja puuttuvat kuvaukset TMDB:stä olemassa oleville elokuville; TMDB-attribuutio |
 | 0.8 | 25.11.2026 | FR-05: toivelistat toteutettu (PR #21) |
+| 0.9 | 15.12.2026 | FR-11 (ryhmän jäsenten arvostelut) ja FR-12 (ryhmän keskustelu) toteutettu; Q-04: tiimin ehdotus kirjattu |

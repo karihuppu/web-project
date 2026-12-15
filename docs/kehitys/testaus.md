@@ -4,7 +4,7 @@
 
 Backendin integraatiotestit ovat kansiossa `api/tests/`. Ne käyttävät Noden `node:test`-testikehystä, lähettävät HTTP-pyyntöjä Expressille ja käyttävät PostgreSQL-testikantaa.
 
-Testeissä käydään läpi kirjautuminen, tilin muutokset, arvostelut, toivelistat, listojen jakaminen sekä ryhmät ja liittymispyynnöt. Osa testeistä tarkistaa, mitä tapahtuu, kun kaksi pyyntöä muuttaa samoja tietoja yhtä aikaa. TMDB-testeissä käytetään paikallista testipalvelinta, joten TMDB-tokenia ei tarvita.
+Testeissä käydään läpi kirjautuminen, tilin muutokset, arvostelut, toivelistat, listojen jakaminen sekä ryhmät, liittymispyynnöt, ryhmän arvostelut ja ryhmän keskustelu. Osa testeistä tarkistaa, mitä tapahtuu, kun kaksi pyyntöä muuttaa samoja tietoja yhtä aikaa. TMDB-testeissä käytetään paikallista testipalvelinta, joten TMDB-tokenia ei tarvita.
 
 Frontendille ajetaan `npm run lint` ja `npm run build`. GitHub Actions ajaa nämä julkaisun yhteydessä. API:n integraatiotestit ajetaan paikallisesti.
 
@@ -63,7 +63,17 @@ Käytä kahta esittelytiliä, **A** ja **B**, eri selaimissa tai tavallisessa ja
 - [ ] A jakaa listansa molempiin ryhmiin. B näkee listan ja tallentaa kopion omiin listoihinsa. Kirjautumaton voi avata julkisesti jaetun listan.
 - [ ] A eroaa julkisesta ryhmästä. Jako poistuu ryhmästä, B:n kopio säilyy ja B:stä tulee ylläpitäjä. Kun B eroaa viimeisenä jäsenenä, ryhmä poistuu.
 
-### 4. Muuta nimimerkki ja poista tili
+### 4. Keskustele ryhmässä
+
+Tee tämä ryhmässä, jossa A ja B ovat molemmat jäseniä.
+
+- [ ] A kirjoittaa viestin ja painaa Enter. Viesti näkyy A:lla oikealla ja B:llä noin viiden sekunnin sisällä vasemmalla ilman sivun päivitystä. B vastaa.
+- [ ] Päivitä sivu. Viestit säilyvät.
+- [ ] *Ryhmän arvostelut* näyttää A:n ja B:n arvostelut, ja elokuvan nimestä pääsee elokuvan sivulle.
+- [ ] Avaa julkinen ryhmä kirjautumattomana. Keskustelu ja jäsenten arvostelut eivät näy.
+- [ ] A poistaa B:n ryhmästä. B:n näkymästä keskustelu katoaa viimeistään seuraavassa päivityksessä.
+
+### 5. Muuta nimimerkki ja poista tili
 
 - [ ] A vaihtaa nimimerkin. Uusi nimi näkyy ylävalikossa ja aiemmassa arvostelussa.
 - [ ] A yrittää poistaa tilin väärällä salasanalla. Käyttöliittymä näyttää virheen ja tili säilyy.
