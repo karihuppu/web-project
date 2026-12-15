@@ -1,8 +1,8 @@
 import { movieExists } from '../models/Movie.js'
 import { findOwnReview, createReview, updateOwnReview, deleteOwnReview, listForGroup } from '../models/Review.js'
 import { userExists } from '../models/User.js'
-import { httpError, parsePositiveInt } from '../middleware/validation.js'
-import { findGroup } from '../models/Group.js'
+import { findGroup, memberCheck } from '../models/Group.js'
+import { httpError, parsePositiveInt, parsePagination } from '../middleware/validation.js'
 
 // The author is ALWAYS req.userId from the verified JWT (requireAuth).
 // Fields such as user_id or author in the request body are ignored.
@@ -110,13 +110,18 @@ const deleteMyReview = async (req, res, next) => {
   }
 }
 
-// GET /api/groups/:id/reviews
+// GET /api/groups/:id/reviews?limit=20&offset=0 -> reviews of the group's members, members only
 const groupReviews = async (req, res, next) => {
   try {
     const groupId = parsePositiveInt(req.params.id, 'id')
+    const { limit, offset } = parsePagination(req.query)
+
     const group = await findGroup(groupId, req.userId)
-    if (!group || !group.my_role) throw httpError(404, 'Ryhmää ei löytynyt.')
-    res.status(200).json({ items: await listForGroup(groupId) })
+    const denied = group ? memberCheck(group.my_role, group.visibility) : 'not_found'
+    if (denied === 'not_found') throw httpError(404, 'Ryhmää ei löytynyt.')
+    if (denied === 'forbidden') throw httpError(403, 'Vain ryhmän jäsenet näkevät arvostelut.')
+
+    res.status(200).json({ items: await listForGroup(groupId, { limit, offset }), limit, offset })
   } catch (error) {
     next(error)
   }
