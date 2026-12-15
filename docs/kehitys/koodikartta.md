@@ -9,7 +9,7 @@ web-project/
 ├── src/                    React-käyttöliittymä (Vite)
 │   ├── App.jsx             sivujen reititys, elokuvaluettelo, elokuvasivu, TMDB-haku
 │   ├── auth/               kirjautuminen, tili, toivelistat
-│   ├── groups/             ryhmät ja jaetut listat
+│   ├── groups/             ryhmät, keskustelu, jäsenten arvostelut ja jaetut listat
 │   └── reviews/            oma arvostelu elokuvan sivulla
 ├── api/                    Express-palvelin (Node.js)
 │   ├── index.js            käynnistys (kuuntelee PORT)
@@ -51,6 +51,8 @@ Kun haluat muuttaa sivua, aloita `src/`-kansiosta. Kun haluat muuttaa API-vastau
 | TMDB-elokuvan tallennus omaan kantaan | [`api/models/Watchlist.js`](../../api/models/Watchlist.js), funktio `addTmdbMovie`. Tallennus tehdään, kun elokuva lisätään listalle. |
 | Ryhmien haku ja uuden ryhmän luonti | [`src/groups/GroupsPage.jsx`](../../src/groups/GroupsPage.jsx). |
 | Ryhmän jäsenet, ylläpito ja liittymispyynnöt | [`src/groups/GroupPage.jsx`](../../src/groups/GroupPage.jsx). API-kutsut ovat tiedostossa [`groupApi.js`](../../src/groups/groupApi.js) ja tietokantalogiikka tiedostossa [`api/models/Group.js`](../../api/models/Group.js). |
+| Ryhmän keskustelu | [`src/groups/GroupChat.jsx`](../../src/groups/GroupChat.jsx) hakee uudet viestit viiden sekunnin välein. Palvelimella pyyntö tarkistetaan tiedostossa [`GroupMessageController.js`](../../api/controllers/GroupMessageController.js), ja jäsenyys ja SQL ovat tiedostossa [`GroupMessage.js`](../../api/models/GroupMessage.js). |
+| Ryhmän jäsenten arvostelut | [`src/groups/GroupReviews.jsx`](../../src/groups/GroupReviews.jsx). Palvelimella `groupReviews` tiedostossa [`ReviewController.js`](../../api/controllers/ReviewController.js) ja `listForGroup` tiedostossa [`Review.js`](../../api/models/Review.js). |
 | Listan jakaminen, ryhmän jaetut listat tai listan kopiointi | [`src/groups/ListSharing.jsx`](../../src/groups/ListSharing.jsx). Palvelimella aloita tiedostosta [`WatchlistShareController.js`](../../api/controllers/WatchlistShareController.js) tai [`WatchlistShare.js`](../../api/models/WatchlistShare.js). |
 
 ## Kun muutos koskee useampaa tiedostoa

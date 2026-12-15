@@ -55,11 +55,16 @@ const roleOf = async (client, groupId, userId) => {
   return result.rows[0]?.role ?? null
 }
 
+// null when the caller is a member of the group, otherwise the status to return.
+const memberCheck = (role, visibility) => {
+  if (role) return null
+  return visibility === 'public' ? 'forbidden' : 'not_found'
+}
+
 // null when the caller is an admin of the group, otherwise the status to return.
 const adminCheck = (role, visibility) => {
   if (role === 'admin') return null
-  if (!role && visibility !== 'public') return 'not_found'
-  return 'forbidden'
+  return memberCheck(role, visibility) ?? 'forbidden'
 }
 
 // One INSERT; the trigger adds the creator as admin in the same statement.
@@ -286,6 +291,9 @@ const decideJoinRequest = (groupId, adminId, requestId, approve) =>
   })
 
 export {
+  withGroupLock,
+  roleOf,
+  memberCheck,
   findPrivateGroupByName,
   createJoinRequest,
   listPendingRequests,

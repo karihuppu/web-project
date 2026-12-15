@@ -1,6 +1,6 @@
 # Tietokanta
 
-Elokuvailta käyttää PostgreSQL 18:aa. Tietokantaan tallennetaan käyttäjätilit, elokuvat, arvostelut, toivelistat ja ryhmät. Rakenne määritellään kansiossa `api/db/migrations/` migraatioissa 001–006. Katso [migraatioiden ajo-ohje](migraatiot.md).
+Elokuvailta käyttää PostgreSQL 18:aa. Tietokantaan tallennetaan käyttäjätilit, elokuvat, arvostelut, toivelistat ja ryhmät. Rakenne määritellään kansiossa `api/db/migrations/` migraatioissa 001–007. Katso [migraatioiden ajo-ohje](migraatiot.md).
 
 ## Tietokantakaavio
 
@@ -23,6 +23,8 @@ erDiagram
     groups ||--o{ group_join_requests : "saa liittymispyynnön"
     users ||--o{ group_join_requests : "lähettää pyynnön"
     users |o--o{ group_join_requests : "käsittelee pyynnön"
+    groups ||--o{ group_messages : "sisältää viestin"
+    users |o--o{ group_messages : "kirjoittaa viestin"
 
     users {
         int id PK
@@ -89,6 +91,13 @@ erDiagram
         int decided_by FK "voi olla NULL"
         timestamptz decided_at
     }
+    group_messages {
+        int id PK
+        int group_id FK
+        int user_id FK "voi olla NULL"
+        text body
+        timestamptz created_at
+    }
 ```
 
 Migraatiotyökalu tallentaa ajohistorian `schema_migrations`-tauluun. Vanhaa `test`-taulua käyttää reitti `/api/tests`.
@@ -108,16 +117,22 @@ Käyttäjän sähköposti ja nimimerkki ovat yksilöllisiä kirjainkoosta riippu
 - Yksityisen ryhmän nimi on yksilöllinen, kun kirjainkoko ja nimen alussa ja lopussa olevat välilyönnit jätetään huomiotta. Käyttäjällä voi olla vain yksi odottava liittymispyyntö samaan ryhmään. Jos hänestä tulee jäsen esimerkiksi ylläpitäjän lisäämänä, odottava pyyntö merkitään hyväksytyksi.
 - Kun jäsenyys poistuu, migraation 006 triggeri poistaa kyseisen käyttäjän listojen jaot ryhmästä. Käyttäjän omat listat ja muiden tallentamat kopiot säilyvät.
 
+## Ryhmän viestit
+
+Ryhmän keskustelu on taulussa `group_messages`. Viestissä on 1–2 000 merkkiä, eikä se saa olla tyhjä. Viesti viittaa käyttäjään eikä jäsenyyteen, joten ryhmästä eronneen viestit jäävät keskusteluun.
+
+Viestit järjestetään `id`:n mukaan. Backend lukitsee ryhmän rivin ennen viestin tallentamista, joten saman ryhmän viestit tallentuvat yksi kerrallaan ja myöhemmin tallennetulla viestillä on aina suurempi `id`. Siksi uudet viestit voi hakea ehdolla "`id` suurempi kuin viimeksi nähty", eikä yhtään viestiä jää väliin. Indeksi `(group_id, id)` tukee tätä hakua.
+
 ## Mitä poistossa tapahtuu?
 
 | Poistettava tieto | Vaikutus |
 | --- | --- |
-| Käyttäjä | Omat listat sisältöineen ja jakoineen, jäsenyydet ja käyttäjän lähettämät liittymispyynnöt poistuvat. Viite ryhmän luojaan tai liittymispyynnön käsittelijään muuttuu tarvittaessa arvoksi `NULL`. |
+| Käyttäjä | Omat listat sisältöineen ja jakoineen, jäsenyydet ja käyttäjän lähettämät liittymispyynnöt poistuvat. Ryhmiin kirjoitetut viestit säilyvät, mutta kirjoittajaksi tulee `NULL`. Viite ryhmän luojaan tai liittymispyynnön käsittelijään muuttuu tarvittaessa arvoksi `NULL`. |
 | Elokuva | Genrelinkit poistuvat mukana. Jos elokuvalla on arvosteluja tai se on jonkun listalla, tietokanta estää poiston (`RESTRICT`). |
 | Toivelista | Listan elokuvat poistuvat kyseiseltä listalta ja sen jaot ryhmiin poistuvat. |
-| Ryhmä | Jäsenyydet, liittymispyynnöt ja ryhmään tehdyt listojen jaot poistuvat. |
+| Ryhmä | Jäsenyydet, liittymispyynnöt, viestit ja ryhmään tehdyt listojen jaot poistuvat. |
 
-Tilin poiston yhteydessä `users_anonymize_reviews`-triggeri poistaa arvostelujen kommentit ja tallentaa ajan kenttään `author_deleted_at`. Viite käyttäjään muuttuu arvoksi `NULL`, mutta tähdet jäävät talteen. Käyttöliittymä näyttää tekijän kohdalla tekstin *Poistettu käyttäjä*.
+Tilin poiston yhteydessä `users_anonymize_reviews`-triggeri poistaa arvostelujen kommentit ja tallentaa ajan kenttään `author_deleted_at`. Viite käyttäjään muuttuu arvoksi `NULL`, mutta tähdet jäävät talteen. Käyttöliittymä näyttää tekijän kohdalla tekstin *Poistettu käyttäjä*. Sama teksti näkyy ryhmän viesteissä, mutta viestin sisältöä ei poisteta, jotta keskustelu pysyy ymmärrettävänä. Tilin poistosivu kertoo tämän käyttäjälle.
 
 ## Samanaikaiset muutokset
 

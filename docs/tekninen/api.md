@@ -122,6 +122,24 @@ Julkista ryhmää voi katsoa ilman kirjautumista. Yksityisen ryhmän tietosivu n
 
 Ryhmän nimi on 2–100 merkkiä. Kuvaus on vapaaehtoinen ja enintään 1 000 merkkiä. Näkyvyys on `public` tai `private`, oletuksena `private`. Ylläpitäjä lisää jäsenen koko nimimerkillä kirjainkoosta riippumatta. Oman jäsenyyden voi päättää `/membership`-reitillä. Viimeisen ylläpitäjän lähtiessä rooli siirtyy pisimpään ryhmässä olleelle jäsenelle. Tyhjä ryhmä poistetaan.
 
+### Ryhmän keskustelu ja jäsenten arvostelut
+
+Nämä reitit ovat vain ryhmän jäsenille, myös julkisessa ryhmässä. Jäsenyys tarkistetaan jokaisessa pyynnössä.
+
+| Pyyntö | Onnistuu | Virheet |
+| --- | --- | --- |
+| `GET /api/groups/:id/messages?before=&after=&limit=` | `200 { items, has_more }`, vanhin viesti ensin | `400` virheellinen parametri tai sekä `before` että `after`. |
+| `POST /api/groups/:id/messages` ja `{ body }` | `201` ja viesti | `400` tyhjä tai yli 2 000 merkin viesti. |
+| `GET /api/groups/:id/reviews?limit=&offset=` | `200 { items, limit, offset }`, uusin ensin | `400` virheelliset parametrit. |
+
+Kaikissa kolmessa: `401` ilman kelvollista tokenia, `403` julkisen ryhmän ulkopuolinen, `404` ryhmää ei löydy tai yksityisen ryhmän ulkopuolinen.
+
+Viestin kentät ovat `id`, `group_id`, `body`, `created_at` ja `author: { id, nickname }`. `author` on `null`, jos kirjoittajan tili on poistettu. Kirjoittaja luetaan aina tokenista, joten rungon muut kentät eivät vaikuta.
+
+Ilman parametreja vastaus sisältää viimeiset 30 viestiä (`limit` 1–50). `before=<id>` hakee sitä vanhemmat viestit ja `after=<id>` uudemmat. `has_more` kertoo, onko samassa suunnassa lisää viestejä. Käyttöliittymä kysyy uusia viestejä `after`-parametrilla viiden sekunnin välein.
+
+Arvostelun kentät ovat `id`, `rating`, `comment`, `created_at`, `updated_at`, `author: { id, nickname }` ja `movie: { id, title, poster_path }`. Mukana ovat vain nykyisten jäsenten arvostelut.
+
 ### Yksityisen ryhmän haku ja liittymispyynnöt
 
 Haku vaatii kirjautumisen ja koko ryhmän nimen. Kirjainkoko ja reunojen välilyönnit jätetään huomiotta. Hakutulos näyttää ryhmän nimen ja kysyjän oman tilanteen. Jatkopyynnöissä käytetään ryhmän tunnistetta.

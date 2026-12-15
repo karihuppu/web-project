@@ -20,6 +20,7 @@ Tietokannan rakennetta muutetaan SQL-migraatioilla, jotka ovat kansiossa `api/db
 | `004_private_group_requests.sql` | Lisää liittymispyynnöt ja varmistaa yksityisten ryhmien nimien yksilöllisyyden. |
 | `005_watchlist_shares.sql` | Mahdollistaa toivelistan jakamisen ryhmään. |
 | `006_watchlist_shares_owner_leaves.sql` | Poistaa listan jaon ryhmästä, kun listan omistajan jäsenyys päättyy. |
+| `007_group_messages.sql` | Lisää ryhmän keskustelun viestit. Vain uusi taulu, joten vanha backend toimii myös migraation jälkeen. |
 
 ## Komennot
 

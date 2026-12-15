@@ -59,4 +59,22 @@ const deleteOwnReview = async (movieId, userId) => {
   return result.rowCount > 0
 }
 
-export { findOwnReview, createReview, updateOwnReview, deleteOwnReview }
+// Reviews written by the current members of a group, newest first. The join with group_members
+// leaves out users who left the group and deleted accounts (user_id is NULL).
+const listForGroup = async (groupId, { limit, offset }) => {
+  const result = await pool.query(
+    `SELECT ${PUBLIC_REVIEW},
+            json_build_object('id', m.id, 'title', m.title, 'poster_path', m.poster_path) AS movie
+     FROM group_members gm
+     JOIN users u ON u.id = gm.user_id
+     JOIN reviews r ON r.user_id = gm.user_id
+     JOIN movies m ON m.id = r.movie_id
+     WHERE gm.group_id = $1
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT $2 OFFSET $3`,
+    [groupId, limit, offset],
+  )
+  return result.rows
+}
+
+export { findOwnReview, createReview, updateOwnReview, deleteOwnReview, listForGroup }
