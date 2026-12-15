@@ -328,3 +328,39 @@ SELECT pg_temp.expect_count(
        WHERE user_id = (SELECT id FROM users WHERE nickname = 'check_six')
          AND status = 'approved' AND decided_at IS NOT NULL$q$,
     1, 'jäsenyys sulkee odottavan pyynnön');
+
+-- (10) Migraatio 007: ryhmän viestit
+INSERT INTO groups (name, visibility, created_by)
+SELECT 'Check Chat', 'public', id FROM users WHERE nickname = 'check_four';
+INSERT INTO group_members (group_id, user_id)
+SELECT g.id, u.id FROM groups g, users u
+WHERE g.name = 'Check Chat' AND u.nickname = 'check_six';
+INSERT INTO group_messages (group_id, user_id, body)
+SELECT g.id, u.id, 'Hei' FROM groups g, users u
+WHERE g.name = 'Check Chat' AND u.nickname = 'check_six';
+
+SELECT pg_temp.expect_error(
+    $q$INSERT INTO group_messages (group_id, body) SELECT id, '   ' FROM groups WHERE name = 'Check Chat'$q$,
+    '23514', 'tyhjä viesti hylätään');
+SELECT pg_temp.expect_error(
+    $q$INSERT INTO group_messages (group_id, body) SELECT id, repeat('x', 2001) FROM groups WHERE name = 'Check Chat'$q$,
+    '23514', 'yli 2000 merkin viesti hylätään');
+
+DELETE FROM group_members
+WHERE group_id = (SELECT id FROM groups WHERE name = 'Check Chat')
+  AND user_id = (SELECT id FROM users WHERE nickname = 'check_six');
+SELECT pg_temp.expect_count(
+    $q$SELECT count(*) FROM group_messages m JOIN users u ON u.id = m.user_id
+       WHERE u.nickname = 'check_six' AND m.body = 'Hei'$q$,
+    1, 'ryhmästä eroaminen ei poista viestejä');
+
+DELETE FROM users WHERE nickname = 'check_six';
+SELECT pg_temp.expect_count(
+    $q$SELECT count(*) FROM group_messages m JOIN groups g ON g.id = m.group_id
+       WHERE g.name = 'Check Chat' AND m.user_id IS NULL AND m.body = 'Hei'$q$,
+    1, 'tilin poisto jättää viestin ilman kirjoittajaa');
+
+DELETE FROM groups WHERE name = 'Check Chat';
+SELECT pg_temp.expect_count(
+    $q$SELECT count(*) FROM group_messages WHERE body = 'Hei' AND user_id IS NULL$q$,
+    0, 'ryhmän poisto poistaa viestit');

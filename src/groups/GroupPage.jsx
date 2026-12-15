@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth, loginPathFor } from "../auth/useAuth";
 import { SharedLists } from "./ListSharing";
 import GroupReviews from "./GroupReviews";
+import GroupChat from "./GroupChat";
 import {
   ROLE_LABEL,
   VISIBILITY_LABEL,
@@ -192,6 +193,12 @@ export default function GroupPage({ groupId, navigate }) {
     setVersion((v) => v + 1);
   };
 
+  // The chat noticed that the user is signed out or no longer a member (left, removed, group deleted).
+  const onChatAccessLost = (error) => {
+    if (error.status === 401) logout();
+    else reload("Et ole enää ryhmän jäsen.");
+  };
+
   const run = async (action, successMessage) => {
     if (busy) return;
     setBusy(true);
@@ -315,6 +322,7 @@ export default function GroupPage({ groupId, navigate }) {
       {isAdmin && group.visibility === "private" && (
         <JoinRequests groupId={group.id} version={version} onDecided={reload} onUnauthorized={logout} />
       )}
+      {myRole && <GroupChat groupId={group.id} userId={userId} onAccessLost={onChatAccessLost} />}
       <SharedLists groupId={group.id} navigate={navigate} />
       {myRole && <GroupReviews groupId={group.id} navigate={navigate} />}
 

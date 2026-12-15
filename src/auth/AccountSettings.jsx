@@ -150,7 +150,8 @@ export function DeleteAccount({ navigate }) {
             <li>tilisi, nimimerkkisi ja omat toivelistasi poistetaan,</li>
             <li>jäsenyytesi ryhmissä päättyvät,</li>
             <li>antamasi tähtiarviot jäävät näkyviin nimettöminä ("Poistettu käyttäjä"),</li>
-            <li>arvostelujesi kommentit poistetaan.</li>
+            <li>arvostelujesi kommentit poistetaan,</li>
+            <li>ryhmiin kirjoittamasi viestit jäävät ryhmän jäsenten luettaviksi nimettöminä ("Poistettu käyttäjä").</li>
           </ul>
           <div className="auth-field">
             <label htmlFor="delete-password">Vahvista nykyisellä salasanalla</label>

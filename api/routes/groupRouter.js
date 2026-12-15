@@ -15,6 +15,7 @@ import {
   rejectRequest,
 } from '../controllers/GroupController.js'
 import { groupReviews } from '../controllers/ReviewController.js'
+import { getMessages, sendMessage } from '../controllers/GroupMessageController.js'
 import requireAuth from '../middleware/requireAuth.js'
 import optionalAuth from '../middleware/optionalAuth.js'
 
@@ -34,6 +35,8 @@ router.post('/:id/requests', requireAuth, requestToJoin)
 
 // Group members only (membership checked on every request)
 router.get('/:id/reviews', requireAuth, groupReviews)
+router.get('/:id/messages', requireAuth, getMessages)
+router.post('/:id/messages', requireAuth, sendMessage)
 
 // Group admin (role checked in the database transaction)
 router.post('/:id/members', requireAuth, addMember)

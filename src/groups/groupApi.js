@@ -76,3 +76,9 @@ export const copyGroupWatchlist = (groupId, listId) =>
 // Reviews written by the group's members (members only, issue #11)
 export const fetchGroupReviews = (groupId, { limit, offset }) =>
   send({ method: "GET", url: `/api/groups/${groupId}/reviews`, params: { limit, offset } }).then((d) => d.items);
+
+// Group chat (members only, issue #12). params: {} = latest, { before: id } = older, { after: id } = newer.
+export const fetchMessages = (groupId, params) =>
+  send({ method: "GET", url: `/api/groups/${groupId}/messages`, params });
+export const sendMessage = (groupId, body) =>
+  send({ method: "POST", url: `/api/groups/${groupId}/messages`, data: { body } });

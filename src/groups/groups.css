@@ -61,3 +61,26 @@
 .group-review__comment { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .group-review .group-row__meta { margin: 0; }
 .group-pagination { margin-top: 1rem; }
+
+/* Group chat: own messages on the right, others on the left */
+.chat { border: 1px solid #8885; border-radius: 8px; padding: 1rem; }
+.chat__list {
+  display: flex; flex-direction: column; gap: 0.6rem;
+  height: 24rem; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
+  overflow-anchor: none; /* GroupChat.jsx keeps the position itself */
+  padding-right: 0.5rem;
+}
+.chat__older { align-self: center; flex-shrink: 0; }
+.chat__message {
+  align-self: flex-start; max-width: 80%;
+  padding: 0.5rem 0.8rem; border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; background: var(--surface);
+}
+.chat__message--own { align-self: flex-end; border-radius: 12px 12px 2px 12px; background: #4a1519; border-color: #7a2229; }
+.chat__meta { margin: 0 0 0.15rem; font-size: 0.8rem; overflow-wrap: anywhere; }
+.chat__meta time { opacity: 0.75; }
+.chat__body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat__form { display: flex; gap: 0.5rem; align-items: flex-end; margin-top: 1rem; }
+.chat__form textarea {
+  flex: 1; min-width: 0; box-sizing: border-box; padding: 0.6rem 0.7rem; resize: vertical; min-height: 46px; max-height: 12rem;
+  font: inherit; border: 1px solid #8887; border-radius: 6px; background: transparent; color: inherit;
+}
